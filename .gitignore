@@ -1,14 +1,26 @@
+### Java & Build ###
+# Chặn code đã dịch phòng trường hợp biên dịch ngoài Maven
+*.class
+
+# Chặn thư mục build của Maven
 target/
 !.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
 .kotlin
 
+### Lưu trữ dữ liệu & Log (Riêng cho dự án) ###
+# Chặn các file lưu trữ Serialization hoặc SQLite sinh ra trong quá trình chạy thử
+*.dat
+*.ser
+*.db
+*.sqlite
+*.sqlite3
+
+# Chặn file ghi log của Server
+*.log
 ### IntelliJ IDEA ###
-.idea/modules.xml
-.idea/jarRepositories.xml
-.idea/compiler.xml
-.idea/libraries/
+.idea/
 *.iws
 *.iml
 *.ipr
@@ -34,6 +46,8 @@ build/
 
 ### VS Code ###
 .vscode/
+*.code-workspace
 
-### Mac OS ###
+### Mac OS & Windows###
 .DS_Store
+Thumbs.db
