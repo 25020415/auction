@@ -2,9 +2,7 @@ package com.auction.client.network;
 
 import com.auction.common.models.*;
 
-import java.io.IOException;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
+import java.io.*;
 import java.net.Socket;
 
 public class SocketClient {
@@ -30,6 +28,34 @@ public class SocketClient {
         }
     }
 
+    public void send(Object obj) throws IOException {
+        System.out.println("Send: " + obj);
+        out.writeObject(obj);
+        out.flush();
+    }
+
+    public Object receive() throws IOException, ClassNotFoundException {
+        return in.readObject();
+    }
+
+    public void startListening(MessageListener listener) {
+        new Thread(() -> {
+            try {
+                Object msg;
+                while ((msg = in.readObject()) != null) {
+                    System.out.println("Received: " + msg);
+                    listener.onMessage(msg.toString());
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }).start();
+    }
+
+    public interface MessageListener {
+        void onMessage(String message);
+    }
+
     // Hàm này sẽ được Controller gọi khi nhấn nút Login
     public User sendLoginRequest(String user, String pass) throws Exception {
         out.writeObject("LOGIN");
@@ -44,16 +70,17 @@ public class SocketClient {
         throw new Exception(status);
     }
 
-    public String sendRegisterrequest (String username, String password, String role) {
+    public String sendRegisterRequest (String id, String username, String password, String role) {
         try {
             // 1. Tạo đối tượng phù hợp dựa trên lựa chọn của người dùng
             User newUser;
-            String id = "ID" + System.currentTimeMillis(); // Tạo ID tự động
 
-            if (role.equalsIgnoreCase("BIDDER")) {
+            if (role.equals("BIDDER")) {
                 newUser = new Bidder(id, username, password, 0.0); // Mới đăng ký thì 0 đồng
-            } else {
+            } else if (role.equals("SELLER")) {
                 newUser = new Seller(id, username, password);
+            } else{
+                newUser = new Admin(id, username, password);
             }
 
             // 2. Gửi lệnh REGISTER lên Server

@@ -39,7 +39,6 @@ public class UserManager {
                 throw new AuthenticationException("Username đã tồn tại");
             }
         }
-        userList.add(user);
         return true;
     }
 
