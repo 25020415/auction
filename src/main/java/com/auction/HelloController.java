@@ -1,4 +1,4 @@
-package com.auction.auction;
+package com.auction;
 
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
