@@ -2,7 +2,6 @@ package com.auction.common.models;
 
 import java.io.Serializable;
 // class này chỉ chứa dữ liệu, ko chứa logic
-// thiết kế chung, chuẩn hóa
 public abstract class User implements Serializable {
     // Serializable cho phép object User gửi qua network, lưu file, truyền giữa client-server
     // client -> gửi user -> server

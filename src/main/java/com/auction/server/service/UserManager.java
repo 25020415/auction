@@ -33,12 +33,18 @@ public class UserManager {
         if (user == null || user.getUsername() == null || user.getPassword() == null) {
             throw new IllegalArgumentException("User và Pasword không được để trống!");
         }
-
-        for (User u : userList) {
-            if (user.getUsername().equals(u.getUsername())){
-                throw new AuthenticationException("Username đã tồn tại");
+        synchronized(userList) {
+            for (User u : userList) {
+                if (user.getUsername().equals(u.getUsername())) {
+                    throw new AuthenticationException("Username đã tồn tại");
+                }
             }
+            user.setId(String.valueOf(userList.size() + 1));
+            userList.add(user);
         }
+        repository.save(userList);
+        printUserList("Đăng kí");
+        // lưu vào ổ cứng
         return true;
     }
 
@@ -53,9 +59,26 @@ public class UserManager {
 
         for (User u : userList) {
             if (username.equals(u.getUsername())&& (password.equals(u.getPassword()))){
+                printUserList("Đăng nhập");
                 return u;
             }
         }
         throw new AuthenticationException("Không tìm thấy tài khoản!");
+    }
+
+    private void printUserList(String action) {
+        System.out.println("\n--- [SERVER LOG: " + action + "] ---");
+        if (userList.isEmpty()) {
+            System.out.println("Danh sách đang trống!");
+        } else {
+            // In tiêu đề cột cho dễ nhìn
+            System.out.printf("%-5s | %-15s | %-10s | %-10s%n", "ID", "Username", "Password", "Role");
+            System.out.println("-----------------------------------------------------");
+            for (User u : userList) {
+                System.out.printf("%-5s | %-15s | %-10s | %-10s%n",
+                        u.getId(), u.getUsername(), "******", u.getRole()); // Password nên che bớt cho bảo mật
+            }
+        }
+        System.out.println("--------------------------------------\n");
     }
 }

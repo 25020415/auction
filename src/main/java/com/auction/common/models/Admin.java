@@ -9,8 +9,4 @@ public class Admin extends User{
     public String getRole() {
         return "Admin";
     }
-
-    public void banUser(User user) {
-        System.out.println("Admin đã khóa tài khoản của: " + user.getUsername());
-    }
 }

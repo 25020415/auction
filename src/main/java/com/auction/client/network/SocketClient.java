@@ -19,45 +19,19 @@ public class SocketClient {
         }
         return instance;
     }
-    // Kết nối 1 lần duy nhất khi mở App
+
     public void connect() throws IOException {
         if (socket == null || socket.isClosed()) {
-            socket = new Socket("localhost", 9999);
+            socket = new Socket("127.0.0.1", 9999);
             out = new ObjectOutputStream(socket.getOutputStream());
+            out.flush();
+            // gửi đi luôn
             in = new ObjectInputStream(socket.getInputStream());
         }
     }
 
-    public void send(Object obj) throws IOException {
-        System.out.println("Send: " + obj);
-        out.writeObject(obj);
-        out.flush();
-    }
-
-    public Object receive() throws IOException, ClassNotFoundException {
-        return in.readObject();
-    }
-
-    public void startListening(MessageListener listener) {
-        new Thread(() -> {
-            try {
-                Object msg;
-                while ((msg = in.readObject()) != null) {
-                    System.out.println("Received: " + msg);
-                    listener.onMessage(msg.toString());
-                }
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        }).start();
-    }
-
-    public interface MessageListener {
-        void onMessage(String message);
-    }
-
-    // Hàm này sẽ được Controller gọi khi nhấn nút Login
     public User sendLoginRequest(String user, String pass) throws Exception {
+        connect();
         out.writeObject("LOGIN");
         out.writeObject(user);
         out.writeObject(pass);
@@ -70,30 +44,43 @@ public class SocketClient {
         throw new Exception(status);
     }
 
-    public String sendRegisterRequest (String id, String username, String password, String role) {
-        try {
-            // 1. Tạo đối tượng phù hợp dựa trên lựa chọn của người dùng
-            User newUser;
-
-            if (role.equals("BIDDER")) {
-                newUser = new Bidder(id, username, password, 0.0); // Mới đăng ký thì 0 đồng
-            } else if (role.equals("SELLER")) {
-                newUser = new Seller(id, username, password);
-            } else{
-                newUser = new Admin(id, username, password);
-            }
-
-            // 2. Gửi lệnh REGISTER lên Server
-            out.writeObject("REGISTER");
-
-            // 3. Gửi nguyên đối tượng User (Bidder hoặc Seller)
-            out.writeObject(newUser);
-            out.flush();
-
-            return (String) in.readObject();
-        } catch (Exception e) {
-            return "ERROR|" + e.getMessage();
+    public String sendRegisterRequest (String username, String password, String role) throws Exception {
+        connect();
+        User newUser;
+        if (role.equals("BIDDER")) {
+            newUser = new Bidder("0", username, password, 0.0);
+        } else if (role.equals("SELLER")) {
+            newUser = new Seller("0", username, password);
+        } else{
+            newUser = new Admin("0", username, password);
         }
+
+        // 2. Gửi lệnh REGISTER lên Server
+        out.writeObject("REGISTER");
+        out.writeObject(newUser);
+        out.flush();
+
+        String status= (String) in.readObject();
+        if (status.equals("REGISTER_SUCCESS")) {
+            return status;
+        }
+        else{
+            throw new Exception (status);
+        }
+    }
+
+    public void logout() throws IOException {
+        if (socket != null && !socket.isClosed()) {
+            out.writeObject("LOGOUT");
+            out.flush();
+            closeConnection();
+        }
+    }
+
+    private void closeConnection() throws IOException {
+        if (in != null) in.close();
+        if (out != null) out.close();
+        if (socket != null) socket.close();
     }
 }
 

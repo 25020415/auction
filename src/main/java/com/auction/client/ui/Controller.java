@@ -11,44 +11,35 @@ import javafx.scene.control.Alert.AlertType;
 
 public class Controller {
     @FXML
-    private TextField txtUser; // hiện ô để điền -> setText() -> từ máy lên UI
-    //                   getText() -> từ UI về máy
+    private TextField txtUser;
     @FXML
-    private TextField txtID;
+    private PasswordField txtPass;
     @FXML
-    private PasswordField txtPass; // giống TextField nhưng che ****
+    private ComboBox<String> cbRole; // hộp lựa chọn
     @FXML
-    private ComboBox<String> cbRole; // ComboBox là ô chọn có dấu mũi tên, không phải button
+    private VBox boxRole;  // xếp dọc
     @FXML
-    private VBox boxRole;  // chứa phần chọn role và có thể ẩn hiện
+    private Button btnAction; // summit
     @FXML
-    private Button btnAction; // trigger hành động
-    @FXML
-    private Label lblStatus; // hiển thị trạng thái, thông báo
+    private Label lblStatus;
     @FXML
     private Button btnSelectLogin;
     @FXML
     private Button btnSelectRegister;
-    @FXML
-    private VBox boxID;
 
-    private boolean isRegisterMode = false;
+    private boolean isRegisterMode;
 
     @FXML
     public void initialize() {
         // Nạp dữ liệu cho ComboBox
         cbRole.getItems().addAll("BIDDER", "SELLER", "ADMIN"); // lấy danh sách lựa chọn cả cbrole và đổ 3 cái kia vào
         cbRole.setValue("BIDDER");
-
-        // Mặc định ban đầu ở chế độ Đăng nhập
         switchToLogin();
     }
 
     @FXML
     private void switchToLogin() {
         isRegisterMode = false;
-        boxID.setVisible(false);
-        boxID.setManaged(false);
         boxRole.setVisible(false);
         boxRole.setManaged(false); // Thu hồi diện tích chiếm dụng
         btnAction.setText("ĐĂNG NHẬP");
@@ -62,16 +53,12 @@ public class Controller {
     @FXML
     private void switchToRegister() {
         isRegisterMode = true;
-        boxID.setVisible(true);
-        boxID.setManaged(true);
         boxRole.setVisible(true);
-        boxRole.setManaged(true); // Hiển thị diện tích chiếm dụng
+        boxRole.setManaged(true);
         btnAction.setText("ĐĂNG KÝ");
         lblStatus.setText("Tạo tài khoản mới");
         btnSelectRegister.setStyle("-fx-background-color: #9b9fa3;");
         btnSelectLogin.setStyle("");
-        // xóa toàn bộ css inline vừa có
-        txtID.setText("");
         txtUser.setText("");
         txtPass.setText("");
         cbRole.setValue("BIDDER");
@@ -81,40 +68,38 @@ public class Controller {
     private void handleSubmit() {
         String username = txtUser.getText();
         String password = txtPass.getText();
-        String id = txtID.getText();
 
         if (username.isEmpty() || password.isEmpty()) {
+            lblStatus.setStyle("-fx-text-fill: red");
             lblStatus.setText("Lỗi: Không được để trống thông tin!");
             return;
         }
 
         if (isRegisterMode) {
-            if (!id.isEmpty()) {
-                String role = cbRole.getValue();
-                handleRegister(id, username, password, role);
-
-            } else {
-                lblStatus.setText("Lỗi: Không được để trống thông tin!");
-                return;
-            }
+            String role = cbRole.getValue();
+            handleRegister(username, password, role);
         } else {
             handleLogin(username, password);
         }
     }
 
-    private void handleRegister(String id, String user, String pass, String role) {
+    private void handleRegister(String user, String pass, String role) {
+        lblStatus.setStyle("-fx-text-fill: black");
         lblStatus.setText("Đang đăng ký...");
         new Thread(() -> {
             try {
                 SocketClient client = SocketClient.getInstance();
-                String u = client.sendRegisterRequest(id,user, pass,role);
+                client.connect();
+                String u = client.sendRegisterRequest(user, pass, role);
 
                 Platform.runLater(() -> {
-                    lblStatus.setText("Đăng ký thành công: " + user);
+                    showAlert("Đăng kí thành công! Hãy đăng nhập để tiếp tục.");
+                    switchToLogin();
                 });
 
             } catch (Exception e) {
                 Platform.runLater(() -> {
+                    lblStatus.setStyle("-fx-text-fill: red");
                     lblStatus.setText("Lỗi: " + e.getMessage());
                 });
             }
@@ -123,31 +108,34 @@ public class Controller {
 
 
     private void handleLogin(String user, String pass) {
-        // Đây là nơi em gọi SocketClient để gửi LOGIN
+        lblStatus.setStyle("-fx-text-fill:black");
         lblStatus.setText("Đang kiểm tra thông tin...");
         new Thread(() -> {
             try {
                 SocketClient client = SocketClient.getInstance();
+                client.connect();
                 User u = client.sendLoginRequest(user, pass);
 
                 Platform.runLater(() -> {
-                    lblStatus.setText("Đăng nhập thành công: " + u.getUsername());
+                    showAlert("Đăng nhập thành công!");
                 });
 
             } catch (Exception e) {
                 Platform.runLater(() -> {
+                    lblStatus.setStyle("-fx-text-fill: red");
                     lblStatus.setText("Lỗi: " + e.getMessage());
                 });
             }
         }).start();
     }
 
-        private void showAlert (Alert.AlertType type, String title, String content){
-            Alert alert = new Alert(type);
-            alert.setTitle(title);
-            alert.setHeaderText(null);
-            alert.setContentText(content);
-            alert.showAndWait();
-        }
+    public void showAlert(String message) {
+        Alert alert = new Alert(AlertType.INFORMATION);
+        alert.setTitle(null);
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.showAndWait();
     }
+}
+
 
