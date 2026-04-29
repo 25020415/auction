@@ -9,11 +9,13 @@ public abstract class User implements Serializable {
     private String username;
     private String password;
     private static final long serialVersionUID = 1L;
+    protected Role role;
 
-    public User(String i,String u, String p) {
+    public User(String i,String u, String p, Role r) {
         id=i;
         username = u;
         password = p;
+        role=r;
     }
 
     public String getUsername() { return username; }
@@ -25,5 +27,5 @@ public abstract class User implements Serializable {
     public void setPassword(String p) { password = p; }
     public void setId(String i) { id=i;}
 
-    public abstract String getRole();
+    public Role getRole() { return role; }
 }
