@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+
+<VBox spacing="15" alignment="CENTER" xmlns="http://javafx.com/javafx/8"
+      xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.auction.client.ui.Controller"
+      style="-fx-background-color:#d3dedd;">
+
+    <padding>
+        <Insets top="20" right="40" bottom="20" left="40"/>
+    </padding>
+
+    <Label text="ONLINE AUCTION SYSTEM" style="-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #2c3e50;"/>
+
+    <HBox spacing="15" alignment="CENTER">
+        <Button fx:id="btnSelectLogin" text="Đăng nhập" onAction="#switchToLogin"
+                style="-fx-background-radius: 20; -fx-padding: 8 20;"/>
+
+        <Button fx:id="btnSelectRegister" text="Đăng ký" onAction="#switchToRegister"
+                style="-fx-background-radius: 20; -fx-padding: 8 20;"/>
+    </HBox>
+
+
+    <Separator/>
+
+    <VBox spacing="10" alignment="CENTER_LEFT" maxWidth="300">
+        <VBox fx:id="boxID"  spacing = "10" visible="false" managed="false">
+            <Label text="ID:"/>
+            <TextField fx:id="txtID" promptText="ID.."/>
+        </VBox>
+
+        <Label text="Tên đăng nhập:"/>
+        <TextField fx:id="txtUser" promptText="Username..."/>
+
+        <Label text="Mật khẩu:"/>
+        <PasswordField fx:id="txtPass" promptText="Password..." />
+
+        <VBox fx:id="boxRole" spacing="10" visible="false" managed="false">
+            <Label text="Chọn vai trò:"/>
+            <ComboBox fx:id="cbRole" prefWidth="300"/>
+        </VBox>
+    </VBox>
+
+    <Button fx:id="btnAction" text="XÁC NHẬN" onAction="#handleSubmit"
+            style="-fx-background-color: #3498db; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 10 40;"/>
+
+    <Label fx:id="lblStatus" text="..." textFill="#191a1c"/>
+</VBox>

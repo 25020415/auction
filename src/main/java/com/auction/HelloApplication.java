@@ -1,4 +1,4 @@
-package com.auction.auction;
+package com.auction;
 
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;

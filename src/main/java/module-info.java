@@ -2,7 +2,9 @@ module com.auction.auction {
     requires javafx.controls;
     requires javafx.fxml;
 
+    // MainApp (Application)
+    exports com.auction.test;
 
-    opens com.auction.auction to javafx.fxml;
-    exports com.auction.auction;
+    // Controller (FXML cần reflection)
+    opens com.auction.client.ui to javafx.fxml;
 }
