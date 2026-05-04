@@ -1,26 +1,20 @@
 package models;
 
-import java.time.LocalDateTime;
-
 public class ItemFactory {
-    public static Item createItem(String type, String id, String name, String description, double startingPrice, LocalDateTime startTime, LocalDateTime endTime, String extraInfo) throws InvalidPriceException {
-        
+    public static Item createItem(String type, String title, String description, double startPrice, long sellerId, String extraInfo) {
         if (type.equalsIgnoreCase("Electronics")) {
             int warranty = 0;
-            try {
-                warranty = Integer.parseInt(extraInfo);
-            } catch (NumberFormatException e) {
-                System.out.println("Loi: so thang bao hanh phai la so nguyen!");
+            try { 
+                warranty = Integer.parseInt(extraInfo); 
+            } catch (Exception e) {
+                System.out.println("Loi: So thang bao hanh phai la so nguyen!");
             }
-            return new Electronics(id, name, description, startingPrice, startTime, endTime, warranty);
-            
+            return new Electronics(title, description, startPrice, sellerId, warranty);
         } else if (type.equalsIgnoreCase("Art")) {
-            return new Art(id, name, description, startingPrice, startTime, endTime, extraInfo);
-            
+            return new Art(title, description, startPrice, sellerId, extraInfo);
         } else if (type.equalsIgnoreCase("Vehicle")) {
-            return new Vehicle(id, name, description, startingPrice, startTime, endTime, extraInfo);
+            return new Vehicle(title, description, startPrice, sellerId, extraInfo);
         }
-        
-        throw new IllegalArgumentException("Loai san pham khong hop le!");
+        return null;
     }
 }
