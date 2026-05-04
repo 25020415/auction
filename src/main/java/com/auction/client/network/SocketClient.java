@@ -48,7 +48,7 @@ public class SocketClient {
         connect();
         User newUser;
         if (role.equals("BIDDER")) {
-            newUser = new Bidder("0", username, password, 0.0);
+            newUser = new Bidder("0", username, password);
         } else if (role.equals("SELLER")) {
             newUser = new Seller("0", username, password);
         } else{

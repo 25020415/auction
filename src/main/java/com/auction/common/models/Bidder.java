@@ -1,13 +1,12 @@
 package com.auction.common.models;
 
 public class Bidder extends User{
-    private Double balance;
+    private Double balance=0.0;
     // số dư tài khoản
     private static final long serialVersionUID = 1L;
 
-    public Bidder(String id, String username, String password, double b) {
+    public Bidder(String id, String username, String password) {
         super(id, username, password, Role.BIDDER);
-        balance = b;
     }
 
     public Double getBalance(){

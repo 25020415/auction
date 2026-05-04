@@ -2,14 +2,15 @@ package com.auction.server.service;
 
 import com.auction.common.models.User;
 import com.auction.common.exceptions.AuthenticationException;
+import com.auction.server.repository.UserDAO;
 
 public class AuthService{
     private static AuthService instance;
     private User currentUser;
-    private UserManager userManager;
+    private final UserDAO userDAO; //
 
     private AuthService() {
-        this.userManager = UserManager.getInstance();
+        userDAO = UserDAO.getInstance();
     }
 
     public static AuthService getInstance() {
@@ -17,33 +18,32 @@ public class AuthService{
         return instance;
     }
 
-    public User login(String username, String password){
-        try {
-            User user= userManager.login(username,password);
-            this.currentUser = user; // Ghi nhớ người dùng hiện tại
-            System.out.println( username + " Đăng nhập thành công!");
+    //ĐĂNG KÝ
+    public synchronized boolean register(User user){
+        if (user == null ||
+                user.getUsername() == null || user.getUsername().trim().isEmpty() ||
+                user.getPassword() == null || user.getPassword().trim().isEmpty()){
+            throw new IllegalArgumentException("Thông tin không được để trống!");
+        }
+        boolean isSuccess= userDAO.register(user);
+        return  isSuccess;
+    }
+
+    public User login ( String username, String password){
+        if (username == null || username.trim().isEmpty() || password == null || password.trim().isEmpty()){
+            throw new IllegalArgumentException("Dữ liệu đầu vào không hợp lệ");
+        }
+        User user = userDAO.login(username, password);
+        if (user != null){
+            currentUser = user;
             return user;
-        } catch (AuthenticationException e) {
-            // Có thể ghi log lỗi ở đây trước khi ném tiếp cho Controller
-            throw e;
+        }
+        else{
+            throw new AuthenticationException("Không tìm được tài khoản");
         }
     }
 
-    public boolean register(User u) {
-        try {
-            // Tạo đối tượng User tương ứng với Role (Sử dụng tính Đa hình)
-            // UserManager của em nên có hàm xử lý việc này
-            boolean success = userManager.register(u);
-            if (success) {
-                System.out.println(u.getUsername()+" Đăng ký thành công!");
-            }
-            return success;
-        } catch (AuthenticationException e) {
-            throw e;
-        }
-    }
-
-    public void logout() {
+public void logout() {
         // Chỉ thực hiện nếu có người dùng (tránh lỗi NullPointerException)
         if (currentUser != null) {
             System.out.println( currentUser.getUsername() + " đã đăng xuất.");
