@@ -5,7 +5,7 @@ public class Bidder extends User{
     // số dư tài khoản
     private static final long serialVersionUID = 1L;
 
-    public Bidder(String id, String username, String password) {
+    public Bidder(long id, String username, String password) {
         super(id, username, password, Role.BIDDER);
     }
 

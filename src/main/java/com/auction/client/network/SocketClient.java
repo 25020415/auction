@@ -48,11 +48,11 @@ public class SocketClient {
         connect();
         User newUser;
         if (role.equals("BIDDER")) {
-            newUser = new Bidder("0", username, password);
+            newUser = new Bidder(0, username, password);
         } else if (role.equals("SELLER")) {
-            newUser = new Seller("0", username, password);
+            newUser = new Seller(0, username, password);
         } else{
-            newUser = new Admin("0", username, password);
+            newUser = new Admin(0, username, password);
         }
 
         // 2. Gửi lệnh REGISTER lên Server

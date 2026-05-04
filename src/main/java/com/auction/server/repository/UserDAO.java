@@ -3,16 +3,15 @@ package com.auction.server.repository;
 import com.auction.common.models.*;
 import com.auction.server.database.DBConnection;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
+import java.sql.*;
 
 public class UserDAO {
     private static UserDAO instance;
 
-    private UserDAO(){}
-    public static UserDAO getInstance(){
+    private UserDAO() {
+    }
+
+    public static UserDAO getInstance() {
         if (instance == null) {
             instance = new UserDAO();
         }
@@ -33,7 +32,7 @@ public class UserDAO {
             // 3. Thực thi
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    String id = String.valueOf(rs.getLong("id"));
+                    long id = rs.getLong("id");
                     String username = rs.getString("username");
                     String password = rs.getString("password");
                     String r = rs.getString("role");
@@ -50,7 +49,7 @@ public class UserDAO {
             e.printStackTrace();
             return null;
         }
-            return null;
+        return null;
     }
 
     public boolean register(User user) {
@@ -59,7 +58,7 @@ public class UserDAO {
         String sql = "INSERT INTO users (username, password, role) VALUES (?, ?, ?)";
 
         try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
             // 2. Điền dữ liệu từ đối tượng User vào dấu ?
             ps.setString(1, user.getUsername());
@@ -72,7 +71,14 @@ public class UserDAO {
             int rowsAffected = ps.executeUpdate();
 
             // Nếu số dòng bị ảnh hưởng > 0 tức là đã thêm thành công
-            return rowsAffected > 0;
+            if (rowsAffected > 0) {
+                try (ResultSet rs = ps.getGeneratedKeys()) {
+                    if (rs.next()) {
+                        user.setId(rs.getLong(1));
+                    }
+                }
+                return true;
+            }
 
         } catch (SQLException e) {
             // Nếu lỗi do trùng Username (vì cột username nên để UNIQUE trong DB)
@@ -83,5 +89,6 @@ public class UserDAO {
             e.printStackTrace();
             return false;
         }
+        return false;
     }
 }
