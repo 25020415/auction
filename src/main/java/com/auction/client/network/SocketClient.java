@@ -4,6 +4,7 @@ import com.auction.common.models.*;
 
 import java.io.*;
 import java.net.Socket;
+import java.util.List;
 
 public class SocketClient {
     private Socket socket;
@@ -30,21 +31,20 @@ public class SocketClient {
         }
     }
 
-    public User sendLoginRequest(String user, String pass) throws Exception {
+    public ObjectInputStream getIn() {
+        return this.in;
+    }
+
+    public void sendLoginRequest(String user, String pass) throws Exception {
         connect();
         out.writeObject("LOGIN");
         out.writeObject(user);
         out.writeObject(pass);
         out.flush();
-
-        String status = (String) in.readObject();
-        if (status.equals("LOGIN_SUCCESS")) {
-            return (User) in.readObject();
-        }
-        throw new Exception(status);
     }
 
-    public String sendRegisterRequest (String username, String password, String role) throws Exception {
+
+    public void sendRegisterRequest (String username, String password, String role) throws Exception {
         connect();
         User newUser;
         if (role.equals("BIDDER")) {
@@ -59,23 +59,45 @@ public class SocketClient {
         out.writeObject("REGISTER");
         out.writeObject(newUser);
         out.flush();
-
-        String status= (String) in.readObject();
-        if (status.equals("REGISTER_SUCCESS")) {
-            return status;
-        }
-        else{
-            throw new Exception (status);
-        }
     }
 
-    public void logout() throws IOException {
+    public void sendLogoutRequest() throws IOException {
         if (socket != null && !socket.isClosed()) {
-            out.writeObject("LOGOUT");
-            out.flush();
-            closeConnection();
-        }
+                out.writeObject("LOGOUT");
+                out.flush();
+            }
     }
+
+    public void sendBidRequest(long auctionId, double amount) throws Exception{
+        connect();
+        out.writeObject("BID");
+        out.writeObject(auctionId);
+        out.writeObject(amount);
+        out.flush();
+    }
+
+    public void sendCreateAuctionRequest(Item item, double startPrice, long duration) throws Exception {
+        connect();
+        out.writeObject("CREATE_AUCTION");
+        out.writeObject(item);
+        out.writeObject(startPrice);
+        out.writeObject(duration);
+        out.flush();
+    }
+
+    public void getAllRunningAuctions() throws Exception {
+        connect();
+        out.writeObject("GET_ALL_AUCTIONS");
+        out.flush();
+    }
+
+    public void deleteAuction(long auctionId) throws Exception {
+        connect();
+        out.writeObject("DELETE_AUCTION");
+        out.writeObject(auctionId);
+        out.flush();
+    }
+
 
     private void closeConnection() throws IOException {
         if (in != null) in.close();

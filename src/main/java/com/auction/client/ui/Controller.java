@@ -1,5 +1,7 @@
 package com.auction.client.ui;
 
+import com.auction.client.network.AuctionEventListener;
+import com.auction.client.network.ClientListener;
 import com.auction.client.network.SocketClient;
 import com.auction.common.models.*;
 import javafx.application.Platform;
@@ -9,7 +11,9 @@ import javafx.scene.layout.VBox;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Alert.AlertType;
 
-public class Controller {
+import java.util.List;
+
+public class Controller implements AuctionEventListener {
     @FXML
     private TextField txtUser;
     @FXML
@@ -90,12 +94,9 @@ public class Controller {
             try {
                 SocketClient client = SocketClient.getInstance();
                 client.connect();
-                String u = client.sendRegisterRequest(user, pass, role);
-
-                Platform.runLater(() -> {
-                    showAlert("Đăng kí thành công! Hãy đăng nhập để tiếp tục.");
-                    switchToLogin();
-                });
+                ClientListener listener = new ClientListener(client.getIn(), this);
+                new Thread(listener).start();
+                client.sendRegisterRequest(user, pass, role);
 
             } catch (Exception e) {
                 Platform.runLater(() -> {
@@ -114,11 +115,9 @@ public class Controller {
             try {
                 SocketClient client = SocketClient.getInstance();
                 client.connect();
-                User u = client.sendLoginRequest(user, pass);
-
-                Platform.runLater(() -> {
-                    showAlert("Đăng nhập thành công!");
-                });
+                ClientListener listener = new ClientListener(client.getIn(), this);
+                new Thread(listener).start();
+                client.sendLoginRequest(user, pass);
 
             } catch (Exception e) {
                 Platform.runLater(() -> {
@@ -136,6 +135,45 @@ public class Controller {
         alert.setContentText(message);
         alert.showAndWait();
     }
+
+    @Override
+    public void onLoginResponse(boolean success, Object data) {
+        Platform.runLater(() -> {
+            if (success) {
+                User user = (User) data;
+                showAlert("Chào mừng " + user.getRole() + " " + user.getUserName());
+                // Chuyển màn hình tại đây...
+            } else {
+
+                lblStatus.setText("Lỗi: " + data.toString());
+            }
+        });
+    }
+
+    @Override
+    public void onRegisterResponse(boolean success, String message) {
+        Platform.runLater(() -> {
+            if (success) {
+                showAlert("Chúc mừng bạn đã đăng kí thành công! Hãy đăng nhập để tiếp tục!");
+                switchToLogin();
+            } else {
+                lblStatus.setText("Lỗi đăng ký: " + message);
+            }
+        });
+    }
+
+    @Override
+    public void onPriceUpdated(long auctionId, double newPrice) {
+        // Hàm này cực quan trọng: Khi có ai đó đặt giá, giá trên màn hình của em
+        // sẽ tự động nhảy số mà em không cần bấm nút Refresh!
+        System.out.println("Sản phẩm " + auctionId + " có giá mới: " + newPrice);
+    }
+
+    @Override
+    public void onAuctionListReceived(List<Auction> auctions) {
+        // Đổ dữ liệu vào TableView của em
+    }
+
 }
 
 

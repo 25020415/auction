@@ -1,54 +1,179 @@
 package com.auction.server.network;
 
+import com.auction.common.models.Item;
+import com.auction.server.service.AuctionService;
 import com.auction.server.service.AuthService;
 import com.auction.common.models.User;
+import com.auction.server.service.UserManager;
+
 import java.io.*;
 import java.net.Socket;
+import java.net.SocketException;
 
 public class ClientHandler implements Runnable {
     // mỗi clienthandler là 1 công nhân làm việc trên 1 thread riêng biệt
     private Socket socket;
+    private volatile ObjectOutputStream out;
+    private volatile ObjectInputStream in;
+    private UserManager userManager = UserManager.getInstance();
     private AuthService authService;
+    private AuctionService auctionService=AuctionService.getInstance();
 
     public ClientHandler(Socket socket) {
         this.socket = socket;
-        this.authService = AuthService.getInstance();
+        this.authService = new AuthService();
     }
 
     @Override
     public void run() {
         // nếu gọi in trước thì nó sẽ đợi đến khi nào nhận đc dữ liệu thì mới chạy tiếp
-        try (ObjectOutputStream out = new ObjectOutputStream(socket.getOutputStream());
-             ObjectInputStream in = new ObjectInputStream(socket.getInputStream())) {
-            while (true) {
-                String command = (String) in.readObject();
-                if (command.equals("REGISTER")) {
-                    User newUser = (User) in.readObject();
-                    try {
-                        boolean success = authService.register(newUser);
-                        out.writeObject(success ? "REGISTER_SUCCESS" : "REGISTER_FAILED|Trùng tên");
-                    } catch (Exception e) {
-                        out.writeObject("REGISTER_FAILED|" + e.getMessage());
-                    }
+        try {
+            out = new ObjectOutputStream(socket.getOutputStream());
+            out.flush();
+            in = new ObjectInputStream(socket.getInputStream());
+            ClientManager.getInstance().addClient(this);
+            while (!socket.isClosed()) {
+                Object obj = in.readObject();
+                if (obj == null) break;
 
-                } else if (command.equals("LOGIN")) {
-                    String username = (String) in.readObject();
-                    String password = (String) in.readObject();
-                    try {
-                        User user = authService.login(username, password);
-                        out.writeObject("LOGIN_SUCCESS");
-                        out.writeObject(user);
-                    } catch (Exception e) {
-                        out.writeObject("LOGIN_FAILED|" + e.getMessage());
-                    }
-                }
-                else{
-                    break; // logout
+                String command = (String) obj;
+                switch (command) {
+                    case "REGISTER":
+                        User newUser = (User) in.readObject();
+                        try {
+                             userManager.register(newUser);
+                            out.writeObject("REGISTER_SUCCESS");
+                        } catch (Exception e) {
+                            out.writeObject("REGISTER_FAILED|" + e.getMessage());
+                        }
+                        break;
+
+                    case "LOGIN":
+                        try{
+                            String username = (String) in.readObject();
+                            String password = (String) in.readObject();
+                            User user = authService.login(username, password);
+                            out.writeObject("LOGIN_SUCCESS");
+                            out.writeObject(user);
+                            System.out.println("Đăng nhập thành công: " + username);
+                        } catch (Exception e) {
+                            out.writeObject("LOGIN_FAILED|" + e.getMessage());
+                            out.flush();
+                            System.err.println("Lỗi đăng nhập: " + e.getMessage());
+
+                        }
+                        break;
+
+                    case "LOGOUT":
+                        authService.logout();
+                        out.writeObject("LOGOUT_SUCCESS");
+                        break;
+
+                    case "BID":
+                        if (!authService.isLoggedIn()) {
+                            out.writeObject("BID_FAILED|Bạn cần đăng nhập trước!");
+                            break;
+                        }
+                        if (!authService.isBidder()){
+                            out.writeObject("BID_FAILED|Chỉ BIDDER mới được đấu giá!");
+                            break;
+                        }
+                        long auctionId = (long) in.readObject();
+                        double bidAmount = (double) in.readObject();
+
+                        handleBid(auctionId, bidAmount);
+                        break;
+
+                    case "CREATE_AUCTION":
+                        if (!authService.isLoggedIn()) {
+                            out.writeObject("CREATE_FAILED|Bạn cần đăng nhập để thực hiện chức năng này!");
+                            break;
+                        }
+                        if(!authService.isSeller()){
+                            out.writeObject("CREATE_FAILED|Chỉ SELLER mới được tạo phiên đấu giá!");
+                            break;
+                        }
+                        try {
+                            // 2. Đọc dữ liệu theo đúng thứ tự Client gửi (Item -> double -> long)
+                            Item item = (Item) in.readObject();
+                            double startPrice = (double) in.readObject();
+                            long duration = (long) in.readObject();
+
+                            // 3. Gọi AuctionService để xử lý nghiệp vụ lưu trữ
+                            auctionService.createNewAuction(authService.getCurrentUser(), item, startPrice, duration);
+
+                            // 4. Phản hồi thành công
+                            out.writeObject("CREATE_SUCCESS");
+                        } catch (Exception e) {
+                            out.writeObject("CREATE_FAILED|" + e.getMessage());
+                        }
+                        break;
+
+                    case "GET_ALL_AUCTIONS":
+                        // Ai cũng có thể xem danh sách đấu giá
+                        out.writeObject(auctionService.getAllRunningAuctions());
+                        break;
+
+                    case "DELETE_AUCTION":
+                        // 3.1.2 Quản lý sản phẩm: Xóa sản phẩm
+                        long deleteId = (long) in.readObject();
+                        try {
+                            // Service sẽ kiểm tra quyền: Chỉ Admin hoặc chủ Seller mới được xóa
+                            auctionService.deleteAuction(authService.getCurrentUser(), deleteId);
+                            out.writeObject("DELETE_SUCCESS");
+                        } catch (Exception e) {
+                            out.writeObject("DELETE_FAILED|" + e.getMessage());
+                        }
+                        break;
+
+                    case "GET_BID_HISTORY":
+                        // 3.2.5 Xem lịch sử đấu giá
+                        long histAuctionId = (long) in.readObject();
+                        out.writeObject(auctionService.getBidAuctionHistory(histAuctionId));
+                        break;
+
                 }
                 out.flush();
-            }
+                }
+        } catch (EOFException e) {
+        // Client đóng ứng dụng đột ngột hoặc tắt máy
+        System.out.println("[Server] Client đã ngắt kết nối bình thường.");
+        } catch (SocketException e) {
+            // Lỗi vật lý như rút dây mạng
+            System.out.println("[Server] Mất kết nối vật lý với Client.");
+        }catch(Exception e){
+            System.err.println("Lỗi xử lý Client: " + e.getMessage());
+            e.printStackTrace();
+        }finally{
+            ClientManager.getInstance().removeClient(this);
+            closeResources();
+        }
+    }
+
+    private void handleBid(long auctionId,  double amount) throws Exception {
+        try{
+        auctionService.handlePlaceBid(authService.getCurrentUser(),auctionId,amount);
+        out.writeObject("BID_SUCCESS");
+        out.writeObject(amount);
         } catch (Exception e) {
-            System.out.println("Kết thúc phiên làm việc với Client.");
+            out.writeObject("BID_FAILED|" + e.getMessage());
+        }
+    }
+
+    public void sendMessage(Object msg) throws IOException {
+        synchronized (out) { // Tránh xung đột khi 2 thread cùng ghi vào 1 socket
+            out.writeObject(msg);
+            out.flush();
+        }
+    }
+
+    private void closeResources() {
+        try {
+            if (in != null) in.close();
+            if (out != null) out.close();
+            if (socket != null && !socket.isClosed()) socket.close();
+        } catch (IOException e) {
+            e.printStackTrace();
         }
     }
 }
