@@ -4,36 +4,33 @@ import com.auction.client.network.SocketClient;
 import com.auction.common.models.*;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.VBox;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Alert.AlertType;
+import javafx.stage.Stage;
 
 public class Controller {
-    @FXML
-    private TextField txtUser;
-    @FXML
-    private PasswordField txtPass;
-    @FXML
-    private ComboBox<String> cbRole; // hộp lựa chọn
-    @FXML
-    private VBox boxRole;  // xếp dọc
-    @FXML
-    private Button btnAction; // summit
-    @FXML
-    private Label lblStatus;
-    @FXML
-    private Button btnSelectLogin;
-    @FXML
-    private Button btnSelectRegister;
+    @FXML private TextField txtUser;
+    @FXML private PasswordField txtPass;
+    @FXML private ComboBox<String> cbRole; 
+    @FXML private VBox boxRole;  
+    @FXML private Button btnAction; 
+    @FXML private Label lblStatus;
+    @FXML private Button btnSelectLogin;
+    @FXML private Button btnSelectRegister;
 
     private boolean isRegisterMode;
 
     @FXML
     public void initialize() {
-        // Nạp dữ liệu cho ComboBox
-        cbRole.getItems().addAll("BIDDER", "SELLER", "ADMIN"); // lấy danh sách lựa chọn cả cbrole và đổ 3 cái kia vào
-        cbRole.setValue("BIDDER");
+        if (cbRole != null && cbRole.getItems().isEmpty()) {
+            cbRole.getItems().addAll("BIDDER", "SELLER", "ADMIN");
+            cbRole.setValue("BIDDER");
+        }
         switchToLogin();
     }
 
@@ -41,7 +38,7 @@ public class Controller {
     private void switchToLogin() {
         isRegisterMode = false;
         boxRole.setVisible(false);
-        boxRole.setManaged(false); // Thu hồi diện tích chiếm dụng
+        boxRole.setManaged(false); 
         btnAction.setText("ĐĂNG NHẬP");
         lblStatus.setText("Vui lòng đăng nhập để tiếp tục");
         btnSelectLogin.setStyle("-fx-background-color: #9b9fa3;");
@@ -56,7 +53,7 @@ public class Controller {
         boxRole.setVisible(true);
         boxRole.setManaged(true);
         btnAction.setText("ĐĂNG KÝ");
-        lblStatus.setText("Tạo tài khoản mới");
+        lblStatus.setText("");
         btnSelectRegister.setStyle("-fx-background-color: #9b9fa3;");
         btnSelectLogin.setStyle("");
         txtUser.setText("");
@@ -86,14 +83,16 @@ public class Controller {
     private void handleRegister(String user, String pass, String role) {
         lblStatus.setStyle("-fx-text-fill: black");
         lblStatus.setText("Đang đăng ký...");
+        
+        // LUỒNG CHẠY THỰC TẾ GỌI ĐẾN SERVER
         new Thread(() -> {
             try {
                 SocketClient client = SocketClient.getInstance();
                 client.connect();
-                String u = client.sendRegisterRequest(user, pass, role);
+                String status = client.sendRegisterRequest(user, pass, role);
 
                 Platform.runLater(() -> {
-                    showAlert("Đăng kí thành công! Hãy đăng nhập để tiếp tục.");
+                    showAlert("Đăng ký thành công! Hãy đăng nhập để tiếp tục.");
                     switchToLogin();
                 });
 
@@ -106,18 +105,21 @@ public class Controller {
         }).start();
     }
 
-
     private void handleLogin(String user, String pass) {
         lblStatus.setStyle("-fx-text-fill:black");
         lblStatus.setText("Đang kiểm tra thông tin...");
+        
+        // LUỒNG CHẠY THỰC TẾ GỌI ĐẾN SERVER
         new Thread(() -> {
             try {
                 SocketClient client = SocketClient.getInstance();
                 client.connect();
+                // Nhận thông tin đối tượng User thật (có ID thật) từ Database trả về
                 User u = client.sendLoginRequest(user, pass);
 
                 Platform.runLater(() -> {
                     showAlert("Đăng nhập thành công!");
+                    openMainDashboard(u); // Chuyển sang trang chủ và truyền User thật đi
                 });
 
             } catch (Exception e) {
@@ -129,13 +131,35 @@ public class Controller {
         }).start();
     }
 
+    /**
+     * Hàm mở Trang chủ và ném thông tin User sang
+     */
+    private void openMainDashboard(User loggedInUser) {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/auction/main_dashboard.fxml"));
+            Parent root = loader.load();
+            
+            // Lấy Controller của trang chủ để truyền quyền (ẩn/hiện nút Thêm SP)
+            MainDashboardController dashboardController = loader.getController();
+            dashboardController.setupUserData(loggedInUser); 
+            
+            Stage stage = new Stage();
+            stage.setTitle("Trang chủ - Hệ thống Đấu giá");
+            stage.setScene(new Scene(root));
+            stage.show();
+            
+            // Đóng màn hình đăng nhập hiện tại
+            btnAction.getScene().getWindow().hide();
+        } catch (Exception ex) {
+            ex.printStackTrace();
+        }
+    }
+
     public void showAlert(String message) {
         Alert alert = new Alert(AlertType.INFORMATION);
-        alert.setTitle(null);
+        alert.setTitle("Thông báo");
         alert.setHeaderText(null);
         alert.setContentText(message);
         alert.showAndWait();
     }
 }
-
-

@@ -1,7 +1,7 @@
 package network;
 
-import models.Item;
-import models.ItemFactory;
+import com.auction.common.models.Item;
+import com.auction.common.models.ItemFactory;
 import java.io.ObjectOutputStream;
 import java.net.Socket;
 

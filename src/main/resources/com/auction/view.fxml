@@ -11,7 +11,8 @@
         <Insets top="20" right="40" bottom="20" left="40"/>
     </padding>
 
-    <Label text="ONLINE AUCTION SYSTEM" style="-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #2c3e50;"/>
+    <!-- Đã chuyển ký tự xuống dòng ra sau chữ HỆ THỐNG -->
+    <Label text="HỆ THỐNG&#10;ĐẤU GIÁ TRỰC TUYẾN" wrapText="true" textAlignment="CENTER" style="-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #2c3e50;"/>
 
     <HBox spacing="15" alignment="CENTER">
         <Button fx:id="btnSelectLogin" text="Đăng nhập" onAction="#switchToLogin"
@@ -20,7 +21,6 @@
         <Button fx:id="btnSelectRegister" text="Đăng ký" onAction="#switchToRegister"
                 style="-fx-background-radius: 20; -fx-padding: 8 20;"/>
     </HBox>
-
 
     <Separator/>
 

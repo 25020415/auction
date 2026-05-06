@@ -12,8 +12,8 @@ public class MainTest {
 
         // 1. Chuẩn bị đối tượng User trước (vì register nhận User chứ không nhận String)
         // Lưu ý: Constructor của em phải khớp với các tham số này
-        User u1 = new Bidder("01", "UPRIZE", "2026");
-        User u2 = new Seller ("02", "UPRIZE1", "2026");
+        User u1 = new Bidder(01, "UPRIZE", "2026");
+        User u2 = new Seller (02, "UPRIZE1", "2026");
 
         // 2. Test Đăng ký
         System.out.println("\n1. Test Đăng ký:");

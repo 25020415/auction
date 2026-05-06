@@ -1,4 +1,4 @@
-package models;
+package com.auction.common.models;
 
 public class ItemFactory {
     public static Item createItem(String type, String title, String description, double startPrice, long sellerId, String extraInfo) {

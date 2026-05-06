@@ -1,4 +1,4 @@
-package models;
+package com.auction.common.models;
 
 import java.io.Serializable;
 

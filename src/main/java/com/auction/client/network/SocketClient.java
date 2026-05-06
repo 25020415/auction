@@ -1,15 +1,17 @@
 package com.auction.client.network;
 
 import com.auction.common.models.*;
-
 import java.io.*;
 import java.net.Socket;
+import java.util.List;
 
 public class SocketClient {
     private Socket socket;
     private ObjectOutputStream out;
     private ObjectInputStream in;
     private static SocketClient  instance;
+    private final String HOST = "127.0.0.1";
+    private final int PORT = 9999;
 
     private SocketClient(){}
 
@@ -67,6 +69,49 @@ public class SocketClient {
         else{
             throw new Exception (status);
         }
+    }
+
+    public void sendBidRequest(int itemId, double bidAmount) throws Exception {
+        connect();
+        out.writeObject("PLACE_BID");
+        out.writeInt(itemId);
+        out.writeDouble(bidAmount);
+        out.flush();
+
+        String response = (String) in.readObject();
+        if (!response.equals("BID_SUCCESS")) {
+            throw new Exception(response);
+        }
+    }
+
+    public void sendAutoBidConfig(int itemId, double maxBid, double increment) throws Exception {
+        connect();
+        out.writeObject("SETUP_AUTO_BID");
+        out.writeInt(itemId);
+        out.writeDouble(maxBid);
+        out.writeDouble(increment);
+        out.flush();
+
+        String status = (String) in.readObject();
+        if (!status.equals("AUTOBID_ENABLED")) {
+            throw new Exception(status);
+        }
+    }
+
+    public List<Double> getPriceHistory(int itemId) throws Exception {
+        connect();
+        out.writeObject("GET_PRICE_HISTORY");
+        out.writeInt(itemId);
+        out.flush();
+
+        return (List<Double>) in.readObject();
+    }
+
+    public void checkAntiSniping(int itemId) throws Exception {
+        connect();
+        out.writeObject("CHECK_ANTI_SNIPE");
+        out.writeInt(itemId);
+        out.flush();
     }
 
     public void logout() throws IOException {

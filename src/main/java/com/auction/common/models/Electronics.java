@@ -1,4 +1,4 @@
-package models;
+package com.auction.common.models;
 
 public class Electronics extends Item {
     private int warrantyMonths;

@@ -1,4 +1,4 @@
-package models;
+package com.auction.common.models;
 
 public class Art extends Item {
     private String artistName;
