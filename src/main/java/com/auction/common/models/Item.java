@@ -1,24 +1,63 @@
 package com.auction.common.models;
 
-public class Item {
-    private long id;
-    private String title;
-    private String description;
-    private Double startPrice;
-    private long sellerId;
+import java.io.Serializable;
+
+public abstract class Item implements Serializable {
+    private static final long serialVersionUID = 1L;
+
+    protected String title;
+    protected String description;
+    protected double startPrice;
+    protected long sellerId;
+    protected double currentPrice; 
 
     public Item(String title, String description, double startPrice, long sellerId) {
         this.title = title;
         this.description = description;
         this.startPrice = startPrice;
         this.sellerId = sellerId;
+        this.currentPrice = startPrice; 
     }
 
-    // Getters và Setters
-    public String getTitle() { return title; }
-    public String getDescription() { return description; }
-    public double getStartPrice() { return startPrice; }
-    public long getSellerId() { return sellerId; }
-    public long getId() { return id; }
-    public void setId(long id) { this.id = id; }
+    public String getTitle() { 
+        return title; 
+    }
+
+    public String getDescription() { 
+        return description; 
+    }
+
+    public double getStartPrice() { 
+        return startPrice; 
+    }
+
+    public long getSellerId() { 
+        return sellerId; 
+    }
+
+    public double getCurrentPrice() { 
+        return currentPrice; 
+    }
+
+    public void setTitle(String title) { 
+        this.title = title; 
+    }
+
+    public void setDescription(String description) { 
+        this.description = description; 
+    }
+
+    public void setStartPrice(double startPrice) { 
+        this.startPrice = startPrice; 
+    }
+
+    public void setSellerId(long sellerId) { 
+        this.sellerId = sellerId; 
+    }
+
+    public void setCurrentPrice(double currentPrice) { 
+        this.currentPrice = currentPrice; 
+    }
+
+    public abstract void printInfo();
 }

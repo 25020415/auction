@@ -1,10 +1,10 @@
-package ui;
+package com.auction.client.ui;
 
+import com.auction.common.models.*;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.paint.Color;
-import models.Item;
-import models.ItemFactory;
+
 
 import java.io.ObjectOutputStream;
 import java.net.Socket;

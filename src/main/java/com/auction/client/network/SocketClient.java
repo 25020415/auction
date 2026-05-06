@@ -98,6 +98,14 @@ public class SocketClient {
         out.flush();
     }
 
+    public void sendItemRequest(Item item) throws Exception {
+        connect(); // Đảm bảo luôn có kết nối
+        out.writeObject("SEND_ITEM");
+        out.writeObject(item);
+        out.flush();
+        System.out.println("[SocketClient] Da gui item test len Server!");
+    }
+
 
     private void closeConnection() throws IOException {
         if (in != null) in.close();

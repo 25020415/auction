@@ -1,6 +1,6 @@
-package models;
+package com.auction.common.models;
 
-public class Art extends Item {
+public class Art extends Item{
     private String artistName;
 
     public Art(String title, String description, double startPrice, long sellerId, String artistName) {

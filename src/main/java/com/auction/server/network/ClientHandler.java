@@ -132,6 +132,22 @@ public class ClientHandler implements Runnable {
                         out.writeObject(auctionService.getBidAuctionHistory(histAuctionId));
                         break;
 
+                    case "SEND_ITEM":
+                        try {
+                            // Đọc đối tượng Item từ luồng vào
+                            Item receivedItem = (Item) in.readObject();
+
+                            System.out.println("\n[SERVER] Đã nhận được 1 sản phẩm thử nghiệm từ Client!");
+                            // Gọi hàm in thông tin (tương đương logic file cũ)
+                            receivedItem.printInfo();
+
+                            // Có thể phản hồi lại cho Client để xác nhận
+                            out.writeObject("SEND_ITEM_SUCCESS");
+                        } catch (Exception e) {
+                            out.writeObject("SEND_ITEM_FAILED|" + e.getMessage());
+                        }
+                        break;
+
                 }
                 out.flush();
                 }
