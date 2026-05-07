@@ -36,7 +36,6 @@ public class SocketClient {
     }
 
     public void sendLoginRequest(String user, String pass) throws Exception {
-        connect();
         out.writeObject("LOGIN");
         out.writeObject(user);
         out.writeObject(pass);
@@ -45,7 +44,6 @@ public class SocketClient {
 
 
     public void sendRegisterRequest (String username, String password, String role) throws Exception {
-        connect();
         User newUser;
         if (role.equals("BIDDER")) {
             newUser = new Bidder(0, username, password);
@@ -69,7 +67,6 @@ public class SocketClient {
     }
 
     public void sendBidRequest(long auctionId, double amount) throws Exception{
-        connect();
         out.writeObject("BID");
         out.writeObject(auctionId);
         out.writeObject(amount);
@@ -77,7 +74,6 @@ public class SocketClient {
     }
 
     public void sendCreateAuctionRequest(Item item, double startPrice, long duration) throws Exception {
-        connect();
         out.writeObject("CREATE_AUCTION");
         out.writeObject(item);
         out.writeObject(startPrice);
@@ -86,20 +82,17 @@ public class SocketClient {
     }
 
     public void getAllRunningAuctions() throws Exception {
-        connect();
         out.writeObject("GET_ALL_AUCTIONS");
         out.flush();
     }
 
     public void deleteAuction(long auctionId) throws Exception {
-        connect();
         out.writeObject("DELETE_AUCTION");
         out.writeObject(auctionId);
         out.flush();
     }
 
     public void sendItemRequest(Item item) throws Exception {
-        connect(); // Đảm bảo luôn có kết nối
         out.writeObject("SEND_ITEM");
         out.writeObject(item);
         out.flush();

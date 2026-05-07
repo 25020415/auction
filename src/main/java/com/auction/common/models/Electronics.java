@@ -18,6 +18,6 @@ public class Electronics extends Item {
 
     @Override
     public void printInfo() {
-        System.out.println("[Do Dien Tu] " + title + " - Gia: " + startPrice + " - Nguoi ban ID: " + sellerId + " - Bao hanh: " + warrantyMonths + " thang");
+        System.out.println("[Do Dien Tu] " + getTitle() + " - Gia: " + getStartPrice() + " - Nguoi ban ID: " + getSellerId() + " - Bao hanh: " + getWarrantyMonths() + " thang");
     }
 }

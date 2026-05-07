@@ -120,6 +120,7 @@ public class Auction {
     }
 
     // Getters...
+    public long getItemId(){ return itemId;}
     public AuctionStatus getStatus() { return status; }
     public double getCurrentHighestPrice() { return currentHighestPrice; }
     public BidTransaction getWinningBid() { return winningBid; }

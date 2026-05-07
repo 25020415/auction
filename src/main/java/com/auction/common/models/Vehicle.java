@@ -18,6 +18,6 @@ public class Vehicle extends Item {
 
     @Override
     public void printInfo() {
-        System.out.println("[Phuong Tien] " + title + " (Hang: " + brand + ") - Nguoi ban ID: " + sellerId);
+        System.out.println("[Phuong Tien] " + getTitle() + " (Hang: " + getBrand() + ") - Nguoi ban ID: " + getSellerId());
     }
 }

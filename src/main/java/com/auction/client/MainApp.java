@@ -1,32 +1,49 @@
 package com.auction.client;
+
+import com.auction.client.network.AuctionEventListener;
+import com.auction.client.network.ClientListener;
 import com.auction.client.network.SocketClient;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
+
 public class MainApp extends Application {
 
     @Override
     public void start(Stage stage) throws Exception {
-        SocketClient.getInstance();
+        // 1. Load FXML trước để lấy Controller
+        FXMLLoader loader = new FXMLLoader(
+                getClass().getResource("/com/auction/Login.fxml")
+        );
+        Scene scene = new Scene(loader.load());
+
+        // 2. Lấy Controller đã được tạo ra (Giả sử tên là AuctionController)
+        // Controller này PHẢI implement AuctionEventListener
+        AuctionEventListener controller = loader.getController();
+
+        // 3. Chạy kết nối và Listener trong một Thread riêng
         new Thread(() -> {
             try {
                 SocketClient.getInstance().connect();
-                System.out.println("Connected to server");
+
+                // Truyền controller vào đây để nó nhận sự kiện
+                ClientListener listenerTask = new ClientListener(
+                        SocketClient.getInstance().getIn(),
+                        controller
+                );
+
+                Thread listenerThread = new Thread(listenerTask);
+                listenerThread.setDaemon(true);
+                listenerThread.start();
+
+                System.out.println("Connected to server and listener started");
             } catch (Exception e) {
-                System.out.println(e.getMessage());
+                System.err.println("Kết nối thất bại: " + e.getMessage());
             }
         }).start();
 
-        // 1. Load giao diện từ file FXML
-        FXMLLoader loader = new FXMLLoader(
-                getClass().getResource("/com/auction/view.fxml")
-        );
-
-        // 2. Tạo scene (vùng hiển thị UI)
-        Scene scene = new Scene(loader.load());
-
-        // 3. Gắn vào cửa sổ
+        // 4. Hiển thị Stage
         stage.setTitle("Auction System");
         stage.setScene(scene);
         stage.show();

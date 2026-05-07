@@ -51,7 +51,7 @@ public class AuctionService {
         if (user.getRole() != Role.SELLER) {
             throw new Exception("Chỉ người bán mới có quyền tạo phiên đấu giá.");
         }
-        Auction auction = new Auction(user.getId(), item.getId(), startPrice, duration);
+        Auction auction = new Auction(user.getId(), item.getItemId(), startPrice, duration);
         auctionDAO.createAuction(auction, item);
     }
 

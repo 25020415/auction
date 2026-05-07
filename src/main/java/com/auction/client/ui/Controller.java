@@ -10,6 +10,7 @@ import javafx.scene.control.*;
 import javafx.scene.layout.VBox;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Alert.AlertType;
+import javafx.stage.Stage;
 
 import java.util.List;
 
@@ -92,12 +93,7 @@ public class Controller implements AuctionEventListener {
         lblStatus.setText("Đang đăng ký...");
         new Thread(() -> {
             try {
-                SocketClient client = SocketClient.getInstance();
-                client.connect();
-                ClientListener listener = new ClientListener(client.getIn(), this);
-                new Thread(listener).start();
-                client.sendRegisterRequest(user, pass, role);
-
+                SocketClient.getInstance().sendRegisterRequest(user, pass, role);
             } catch (Exception e) {
                 Platform.runLater(() -> {
                     lblStatus.setStyle("-fx-text-fill: red");
@@ -113,12 +109,7 @@ public class Controller implements AuctionEventListener {
         lblStatus.setText("Đang kiểm tra thông tin...");
         new Thread(() -> {
             try {
-                SocketClient client = SocketClient.getInstance();
-                client.connect();
-                ClientListener listener = new ClientListener(client.getIn(), this);
-                new Thread(listener).start();
-                client.sendLoginRequest(user, pass);
-
+                SocketClient.getInstance().sendLoginRequest(user, pass);
             } catch (Exception e) {
                 Platform.runLater(() -> {
                     lblStatus.setStyle("-fx-text-fill: red");
@@ -141,10 +132,14 @@ public class Controller implements AuctionEventListener {
         Platform.runLater(() -> {
             if (success) {
                 User user = (User) data;
-                showAlert("Chào mừng " + user.getRole() + " " + user.getUserName());
-                // Chuyển màn hình tại đây...
+                showAlert("Chào mừng " + user.getRole() + " " + user.getUserName()+"!");
+                Stage currentStage = (Stage) btnAction.getScene().getWindow();
+                if (currentStage != null) {
+                    NavigationManager.goToAuctionScreen(currentStage, user);
+                } else {
+                    System.err.println("Lỗi: Không tìm thấy Stage!");
+                }
             } else {
-
                 lblStatus.setText("Lỗi: " + data.toString());
             }
         });

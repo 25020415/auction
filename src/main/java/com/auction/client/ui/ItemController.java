@@ -39,7 +39,7 @@ public class ItemController {
             long sellerId = Long.parseLong(txtSellerId.getText());
             String extra = txtExtraInfo.getText();
             Item myItem = ItemFactory.createItem(type, title, desc, price, sellerId, extra);
-            try (Socket socket = new Socket("127.0.0.1", 8080);
+            try (Socket socket = new Socket("127.0.0.1", 9999);
                  ObjectOutputStream out = new ObjectOutputStream(socket.getOutputStream())) {
                  
                 out.writeObject(myItem);
@@ -47,7 +47,11 @@ public class ItemController {
                 lblStatus.setText("Thanh cong! Da ban san pham len Server.");
                 lblStatus.setTextFill(Color.GREEN);
                 
-            } catch (Exception e) {
+            } catch (NumberFormatException e) {
+                lblStatus.setText("Lỗi: Giá khởi điểm phải là con số!");
+                lblStatus.setStyle("-fx-text-fill: red;");
+            }
+            catch (Exception e) {
                 lblStatus.setText("Loi mang: Kiem tra xem Server da bat chua!");
                 lblStatus.setTextFill(Color.RED);
             }
