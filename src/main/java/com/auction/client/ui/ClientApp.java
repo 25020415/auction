@@ -10,7 +10,7 @@ public class ClientApp extends Application {
     @Override
     public void start(Stage primaryStage) throws Exception {
         // Nạp màn hình Đăng Nhập đầu tiên
-        Parent root = FXMLLoader.load(getClass().getResource("/com/auction/view.fxml"));
+        Parent root = FXMLLoader.load(getClass().getResource("/com/auction/Login.fxml"));
         
         primaryStage.setTitle("Hệ Thống Đấu Giá Trực Tuyến - Đăng Nhập");
         primaryStage.setScene(new Scene(root, 400, 500));

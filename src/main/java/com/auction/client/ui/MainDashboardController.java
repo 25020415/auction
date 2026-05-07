@@ -21,17 +21,19 @@ public class MainDashboardController {
 
     @FXML
     public void initialize() {
-        tableItems.setOnMouseClicked(event -> {
-            // Đã sửa: Kiểm tra xem có đang click vào sản phẩm nào không
-            if (event.getClickCount() == 2 && tableItems.getSelectionModel().getSelectedItem() != null) {
-                openAuctionRoom(tableItems.getSelectionModel().getSelectedItem());
-            }
-        });
+        if (tableItems != null) {
+            tableItems.setOnMouseClicked(event -> {
+                // Đã sửa: Kiểm tra xem có đang click vào sản phẩm nào không
+                if (event.getClickCount() == 2 && tableItems.getSelectionModel().getSelectedItem() != null) {
+                    openAuctionRoom(tableItems.getSelectionModel().getSelectedItem());
+                }
+            });
+        }
     }
 
     public void setupUserData(User loggedInUser) {
         this.currentUser = loggedInUser;
-        lblWelcome.setText("Xin chào, " + currentUser.getUsername() + "!");
+        lblWelcome.setText("Xin chào, " + currentUser.getUserName() + "!");
 
         if (currentUser instanceof Bidder) {
             btnAddItem.setVisible(false);
@@ -91,7 +93,7 @@ public class MainDashboardController {
         try {
             lblWelcome.getScene().getWindow().hide();
 
-            FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/auction/view.fxml"));
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/auction/Login.fxml"));
             Stage stage = new Stage();
             stage.setTitle("Hệ Thống Đấu Giá Trực Tuyến - Đăng Nhập");
             stage.setScene(new Scene(loader.load()));

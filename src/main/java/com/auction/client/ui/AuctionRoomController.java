@@ -1,12 +1,10 @@
 package com.auction.client.ui;
 
 import com.auction.client.network.SocketClient;
-import com.auction.common.models.Item; // Đã thêm import
+import com.auction.common.models.Item;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
-import javafx.scene.chart.CategoryAxis;
 import javafx.scene.chart.LineChart;
-import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
@@ -19,11 +17,10 @@ public class AuctionRoomController {
     @FXML private Label lblTimeLeft, lblAntiSnipeAlert, lblItemTitle, lblCurrentPrice, lblHighestBidder, lblBidStatus, lblAutoBidStatus;
     @FXML private TextField txtManualBid, txtMaxBid, txtIncrement;
     @FXML private ListView<String> listBidHistory;
-
     @FXML private LineChart<String, Number> priceChart;
     private XYChart.Series<String, Number> priceSeries;
 
-    private int currentItemId; // Đã thêm biến lưu ID sản phẩm
+    private int currentItemId;
     private double currentHighestPrice = 0;
     private SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm:ss");
 
@@ -35,7 +32,7 @@ public class AuctionRoomController {
         priceChart.getData().add(priceSeries);
     }
 
-    // Đã thêm: Hàm nhận dữ liệu sản phẩm từ màn hình chính truyền sang
+    // Hàm nhận dữ liệu sản phẩm từ màn hình chính truyền sang
     public void setItemData(Item item) {
         this.currentItemId = (int) item.getItemId();
         this.currentHighestPrice = item.getCurrentPrice();
@@ -54,7 +51,7 @@ public class AuctionRoomController {
             }
             lblBidStatus.setText("Đang gửi lệnh đặt giá...");
 
-            // Đã sửa: Truyền thêm currentItemId vào Socket
+            // Truyền thêm currentItemId vào Socket
             new Thread(() -> {
                 try {
                     SocketClient.getInstance().sendBidRequest(currentItemId, newBid);
@@ -78,7 +75,7 @@ public class AuctionRoomController {
             double maxBid = Double.parseDouble(txtMaxBid.getText());
             double increment = Double.parseDouble(txtIncrement.getText());
 
-            // Đã sửa: Truyền thêm currentItemId vào Socket
+            // Truyền thêm currentItemId vào Socket
             new Thread(() -> {
                 try {
                     SocketClient.getInstance().sendAutoBidConfig(currentItemId, maxBid, increment);
