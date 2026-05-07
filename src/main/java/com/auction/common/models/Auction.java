@@ -3,14 +3,16 @@ package com.auction.common.models;
 import com.auction.common.exceptions.AuctionClosedException;
 import com.auction.common.exceptions.InvalidBidException;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 public class Auction {
-    private final String auctionId;
-    private final String itemId;
+    private final long sellerId;
+    private long auctionId=0;
+    private final long itemId;
     private double currentHighestPrice;
     private BidTransaction winningBid;
     private AuctionStatus status;
@@ -19,8 +21,15 @@ public class Auction {
     // Bộ đếm ngược chạy ngầm
     private ScheduledExecutorService scheduler;
 
-    public Auction(String auctionId, String itemId, double startingPrice, long durationInSeconds) {
-        this.auctionId = auctionId;
+    public Auction( long sellerId, long itemId, double startingPrice, long durationInSeconds) {
+        if (startingPrice < 0) {
+            throw new IllegalArgumentException("Giá khởi điểm không hợp lệ");
+        }
+
+        if (durationInSeconds <= 0) {
+            throw new IllegalArgumentException("Thời gian không hợp lệ");
+        }
+        this.sellerId=sellerId;
         this.itemId = itemId;
         this.currentHighestPrice = startingPrice;
         this.status = AuctionStatus.OPEN;
@@ -28,13 +37,20 @@ public class Auction {
 
         // Tính toán thời gian kết thúc
         this.endTime = LocalDateTime.now().plusSeconds(durationInSeconds);
-        this.scheduler = Executors.newScheduledThreadPool(1);
+        this.scheduler = Executors.newSingleThreadScheduledExecutor();
     }
 
     // Hàm đổi trạng thái sang RUNNING và bắt đầu đếm ngược
-    public void startAuction() {
+    public synchronized void startAuction() {
+        if (status != AuctionStatus.OPEN) return;
         this.status = AuctionStatus.RUNNING;
-        long delay = java.time.Duration.between(LocalDateTime.now(), endTime).getSeconds();
+        long delay = Math.max(0, Duration.between(LocalDateTime.now(), endTime).getSeconds()
+        );
+
+// 🔥 tránh tạo nhiều scheduler
+        if (scheduler == null || scheduler.isShutdown()) {
+            scheduler = Executors.newSingleThreadScheduledExecutor();
+        }
 
         // Lên lịch tự động gọi hàm endAuction() sau khoảng thời gian delay
         scheduler.schedule(this::endAuction, delay, TimeUnit.SECONDS);
@@ -44,7 +60,7 @@ public class Auction {
      * Logic đặt giá (Thread-safe)
      * Từ khóa 'synchronized' đảm bảo tính toàn vẹn dữ liệu khi nhiều người giành giật.
      */
-    public synchronized boolean placeBid(String bidderId, double bidAmount)
+    public synchronized boolean placeBid(long bidderId, double bidAmount)
             throws AuctionClosedException, InvalidBidException {
 
         // 1. Kiểm tra trạng thái
@@ -52,17 +68,23 @@ public class Auction {
             throw new AuctionClosedException("Phiên đấu giá không trong trạng thái hoạt động!");
         }
 
+        if (LocalDateTime.now().isAfter(endTime)) {
+            endAuction();
+            throw new AuctionClosedException("Phiên đã kết thúc");
+        }
+
+        if (bidderId == this.sellerId) {
+            throw new InvalidBidException("Không thể tự đấu giá");
+        }
+
         // 2. Kiểm tra tính hợp lệ của giá đấu
         if (bidAmount <= this.currentHighestPrice) {
-            throw new InvalidBidException("Giá đặt (" + bidAmount + ") phải cao hơn giá hiện tại (" + currentHighestPrice + ")");
+            throw new InvalidBidException("Giá phải cao hơn giá hiện tại:" + currentHighestPrice);
         }
 
         // 3. Cập nhật người dẫn đầu
         this.currentHighestPrice = bidAmount;
         this.winningBid = new BidTransaction(bidderId, bidAmount);
-
-        // Ghi chú: Ở hệ thống thực tế, chỗ này sẽ gọi hàm notifyObservers()
-        // để gửi Realtime Update qua Socket cho Client.
 
         return true;
     }
@@ -70,21 +92,24 @@ public class Auction {
     /**
      * Logic kết thúc phiên
      */
-    public synchronized void endAuction() {
-        if (this.status == AuctionStatus.RUNNING) {
+    public synchronized void endAuction()  {
+        if (this.status != AuctionStatus.RUNNING) {
+            return;
+        }
+
+        if (winningBid != null) {
             this.status = AuctionStatus.FINISHED;
+            System.out.println("Phiên " + auctionId + " kết thúc. Người thắng: "
+                    + winningBid.getBidderId() + " với giá " + winningBid.getBidAmount());
+        } else {
+            System.out.println("Phiên " + auctionId + " kết thúc. Không có ai trả giá.");
+            this.status = AuctionStatus.CANCELED; // Không ai mua thì hủy
+        }
 
-            if (winningBid != null) {
-                System.out.println("Phiên " + auctionId + " kết thúc. Người thắng: "
-                        + winningBid.getBidderId() + " với giá " + winningBid.getBidAmount());
-            } else {
-                System.out.println("Phiên " + auctionId + " kết thúc. Không có ai trả giá.");
-                this.status = AuctionStatus.CANCELED; // Không ai mua thì hủy
-            }
-
-            // Dọn dẹp luồng chạy ngầm
+        if (scheduler != null && !scheduler.isShutdown()) {
             scheduler.shutdown();
         }
+
     }
 
     // Các hàm phụ trợ chuyển trạng thái sau khi thanh toán
@@ -95,7 +120,31 @@ public class Auction {
     }
 
     // Getters...
+    public long getItemId(){ return itemId;}
     public AuctionStatus getStatus() { return status; }
     public double getCurrentHighestPrice() { return currentHighestPrice; }
     public BidTransaction getWinningBid() { return winningBid; }
+    public LocalDateTime getEndTime(){return  endTime;}
+    public long getAuctionId(){return auctionId;}
+    public long getSellerId(){return sellerId;}
+    // Setters
+    public void setId(long id) {
+        if (auctionId!=0){
+            throw new IllegalStateException("ID đã tồn tại và không thể thay đổi!");
+        }
+        auctionId = id;
+    }
+    public void setEndTime(LocalDateTime endTime) { this.endTime=endTime;}
+
+    public synchronized void setStatus(AuctionStatus status) {
+        this.status = status;
+
+        // Nếu trạng thái mới là trạng thái kết thúc, chúng ta cần dừng scheduler
+        if (status == AuctionStatus.FINISHED || status == AuctionStatus.CANCELED || status == AuctionStatus.PAID) {
+            if (scheduler != null && !scheduler.isShutdown()) {
+                scheduler.shutdown();
+                System.out.println("[Auction] Đã dừng scheduler cho phiên ID: " + auctionId + " do trạng thái chuyển sang: " + status);
+            }
+        }
+    }
 }

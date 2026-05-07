@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import java.lang.*?>
+<?import java.util.*?>
+<?import javafx.scene.*?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<AnchorPane prefHeight="600.0" prefWidth="800.0"
+            xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.auction.client.ui.AuctionController">
+<children>
+    <!-- Header -->
+    <HBox alignment="CENTER_RIGHT" prefHeight="50.0" prefWidth="772.0" spacing="10.0" AnchorPane.rightAnchor="14.0" AnchorPane.topAnchor="14.0">
+        <children>
+            <Label fx:id="lblWelcome" text="Chào, User!" />
+            <Button onAction="#handleLogout" style="-fx-background-color: #ff4444;" text="Logout" textFill="WHITE" />
+        </children>
+    </HBox>
+
+    <!-- Sidebar Chức năng -->
+    <VBox fx:id="menuContainer" layoutX="14.0" layoutY="80.0" prefWidth="150.0" spacing="15.0">
+        <children>
+            <Button fx:id="btnViewAuctions" text="Xem phiên đấu giá" visible="false" managed="false" />
+            <Button fx:id="btnMyBids" text="Lịch sử đặt giá" visible="false" managed="false" />
+            <Button fx:id="btnCreateAuction" text="Tạo phiên mới" visible="false" managed="false" />
+            <Button fx:id="btnManageItems" text="Quản lý mặt hàng" visible="false" managed="false" />
+            <Button fx:id="btnEditAuction" text="Chỉnh sửa/Xóa" visible="false" managed="false" />
+        </children>
+    </VBox>
+
+    <HBox fx:id="contentArea" layoutX="180.0" layoutY="80.0" prefHeight="500.0" prefWidth="600.0"
+          spacing="10" style="-fx-border-color: #cccccc; -fx-padding: 5;">
+        <children>
+            <VBox prefWidth="320.0" spacing="5">
+                <Label text="Danh sách phiên" style="-fx-font-weight: bold;" />
+                <TableView fx:id="tableAuctions" VBox.vgrow="ALWAYS">
+                    <columns>
+                        <TableColumn fx:id="colItemName" text="Mặt hàng" prefWidth="180.0" />
+                        <TableColumn fx:id="colPrice" text="Giá hiện tại" prefWidth="120.0" />
+                    </columns>
+                </TableView>
+            </VBox>
+
+            <VBox fx:id="paneDetail" prefWidth="260.0" spacing="12"
+                  style="-fx-padding: 15; -fx-background-color: #f9f9f9; -fx-border-color: #eeeeee;">
+                <children>
+                    <Label text="CHI TIẾT PHIÊN" style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #333;" />
+                    <Separator />
+                    <Label fx:id="lblItemName" text="Tên hàng: --" style="-fx-font-weight: bold;" />
+                    <Label fx:id="lblDescription" text="Mô tả: --" wrapText="true" minHeight="60.0" alignment="TOP_LEFT" />
+                    <Label fx:id="lblCurrentPrice" text="Giá hiện tại: 0" style="-fx-text-fill: #e67e22; -fx-font-size: 16px; -fx-font-weight: bold;" />
+
+                    <Region VBox.vgrow="ALWAYS" /> <VBox spacing="8">
+                    <Label text="Đặt giá" />
+                    <TextField fx:id="txtBidAmount" promptText="Nhập số tiền..." />
+                    <Button fx:id="btnSubmitBid" text="Xác nhận" maxWidth="Infinity"
+                            style="-fx-background-color: #2ecc71; -fx-font-weight: bold;" textFill="WHITE" />
+                </VBox>
+                </children>
+            </VBox>
+        </children>
+    </HBox>
+</children>
+</AnchorPane>

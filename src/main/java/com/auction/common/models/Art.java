@@ -1,6 +1,6 @@
 package com.auction.common.models;
 
-public class Art extends Item {
+public class Art extends Item{
     private String artistName;
 
     public Art(String title, String description, double startPrice, long sellerId, String artistName) {
@@ -16,8 +16,7 @@ public class Art extends Item {
         this.artistName = artistName; 
     }
 
-    @Override
     public void printInfo() {
-        System.out.println("[Tac Pham Nghe Thuat] " + title + " (Tac gia: " + artistName + ") - Nguoi ban ID: " + sellerId);
+        System.out.println("[Tac Pham Nghe Thuat] " + getTitle() + " (Tac gia: " + getArtistName() + ") - Nguoi ban ID: " + getSellerId());
     }
 }
