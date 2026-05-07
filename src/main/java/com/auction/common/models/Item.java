@@ -5,6 +5,7 @@ import java.io.Serializable;
 public abstract class Item implements Serializable {
     private static final long serialVersionUID = 1L;
 
+    private long id;
     protected String title;
     protected String description;
     protected double startPrice;
@@ -38,6 +39,10 @@ public abstract class Item implements Serializable {
     public double getCurrentPrice() { 
         return currentPrice; 
     }
+
+    public long getItemId() { return id;}
+
+    public void setItemId(long id) { this.id = id; }
 
     public void setTitle(String title) { 
         this.title = title; 
