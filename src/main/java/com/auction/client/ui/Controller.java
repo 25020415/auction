@@ -1,5 +1,7 @@
 package com.auction.client.ui;
 
+import com.auction.client.network.AuctionEventListener;
+import com.auction.client.network.ClientListener;
 import com.auction.client.network.SocketClient;
 import com.auction.common.models.*;
 import javafx.application.Platform;
@@ -9,10 +11,13 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.VBox;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Alert.AlertType;
 import javafx.stage.Stage;
 
-public class Controller {
+import java.util.List;
+
+public class Controller implements AuctionEventListener{
     @FXML private TextField txtUser;
     @FXML private PasswordField txtPass;
     @FXML private ComboBox<String> cbRole; 
@@ -44,6 +49,10 @@ public class Controller {
         btnSelectRegister.setStyle("");
         txtUser.setText("");
         txtPass.setText("");
+        if (btnSelectLogin.getScene() != null) {
+            Stage stage = (Stage) btnSelectLogin.getScene().getWindow();
+            stage.sizeToScene();
+        }
     }
 
     @FXML
@@ -58,6 +67,10 @@ public class Controller {
         txtUser.setText("");
         txtPass.setText("");
         cbRole.setValue("BIDDER");
+        if (btnSelectRegister.getScene() != null) {
+            Stage stage = (Stage) btnSelectRegister.getScene().getWindow();
+            stage.sizeToScene();
+        }
     }
 
     @FXML
@@ -107,20 +120,9 @@ public class Controller {
     private void handleLogin(String user, String pass) {
         lblStatus.setStyle("-fx-text-fill:black");
         lblStatus.setText("Đang kiểm tra thông tin...");
-        
-        // LUỒNG CHẠY THỰC TẾ GỌI ĐẾN SERVER
         new Thread(() -> {
             try {
-                SocketClient client = SocketClient.getInstance();
-                client.connect();
-                // Nhận thông tin đối tượng User thật (có ID thật) từ Database trả về
-                User u = client.sendLoginRequest(user, pass);
-
-                Platform.runLater(() -> {
-                    showAlert("Đăng nhập thành công!");
-                    openMainDashboard(u); // Chuyển sang trang chủ và truyền User thật đi
-                });
-
+                SocketClient.getInstance().sendLoginRequest(user, pass);
             } catch (Exception e) {
                 Platform.runLater(() -> {
                     lblStatus.setStyle("-fx-text-fill: red");
@@ -161,4 +163,47 @@ public class Controller {
         alert.setContentText(message);
         alert.showAndWait();
     }
+
+    @Override
+    public void onLoginResponse(boolean success, Object data) {
+        Platform.runLater(() -> {
+            if (success) {
+                User user = (User) data;
+                showAlert("Chào mừng " + user.getRole() + " " + user.getUserName()+"!");
+                Stage currentStage = (Stage) btnAction.getScene().getWindow();
+                if (currentStage != null) {
+                    NavigationManager.goToAuctionScreen(currentStage, user);
+                } else {
+                    System.err.println("Lỗi: Không tìm thấy Stage!");
+                }
+            } else {
+                lblStatus.setText("Lỗi: " + data.toString());
+            }
+        });
+    }
+
+    @Override
+    public void onRegisterResponse(boolean success, String message) {
+        Platform.runLater(() -> {
+            if (success) {
+                showAlert("Chúc mừng bạn đã đăng kí thành công! Hãy đăng nhập để tiếp tục!");
+                switchToLogin();
+            } else {
+                lblStatus.setText("Lỗi đăng ký: " + message);
+            }
+        });
+    }
+
+    @Override
+    public void onPriceUpdated(long auctionId, double newPrice) {
+        // Hàm này cực quan trọng: Khi có ai đó đặt giá, giá trên màn hình của em
+        // sẽ tự động nhảy số mà em không cần bấm nút Refresh!
+        System.out.println("Sản phẩm " + auctionId + " có giá mới: " + newPrice);
+    }
+
+    @Override
+    public void onAuctionListReceived(List<Auction> auctions) {
+        // Đổ dữ liệu vào TableView của em
+    }
+
 }

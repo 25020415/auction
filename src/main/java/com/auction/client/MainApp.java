@@ -37,14 +37,14 @@ public class MainApp extends Application {
                 listenerThread.setDaemon(true);
                 listenerThread.start();
 
-                System.out.println("Connected to server and listener started");
+                System.out.println("Bắt đầu kết nối đến server và listener...");
             } catch (Exception e) {
                 System.err.println("Kết nối thất bại: " + e.getMessage());
             }
         }).start();
 
         // 4. Hiển thị Stage
-        stage.setTitle("Auction System");
+        stage.setTitle("Hệ Thống Đấu Giá");
         stage.setScene(scene);
         stage.show();
     }

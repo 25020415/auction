@@ -32,6 +32,10 @@ public class SocketClient {
         }
     }
 
+    public ObjectInputStream getIn() {
+        return this.in;
+    }
+
     public User sendLoginRequest(String user, String pass) throws Exception {
         connect();
         out.writeObject("LOGIN");
@@ -84,6 +88,32 @@ public class SocketClient {
         }
     }
 
+    public void sendCreateAuctionRequest(Item item, double startPrice, long duration) throws Exception {
+        out.writeObject("CREATE_AUCTION");
+        out.writeObject(item);
+        out.writeObject(startPrice);
+        out.writeObject(duration);
+        out.flush();
+    }
+
+    public void getAllRunningAuctions() throws Exception {
+        out.writeObject("GET_ALL_AUCTIONS");
+        out.flush();
+    }
+
+    public void deleteAuction(long auctionId) throws Exception {
+        out.writeObject("DELETE_AUCTION");
+        out.writeObject(auctionId);
+        out.flush();
+    }
+
+    public void sendItemRequest(Item item) throws Exception {
+        out.writeObject("SEND_ITEM");
+        out.writeObject(item);
+        out.flush();
+        System.out.println("[SocketClient] Da gui item test len Server!");
+    }
+
     public void sendAutoBidConfig(int itemId, double maxBid, double increment) throws Exception {
         connect();
         out.writeObject("SETUP_AUTO_BID");
@@ -114,11 +144,10 @@ public class SocketClient {
         out.flush();
     }
 
-    public void logout() throws IOException {
+    public void sendLogoutRequest() throws IOException {
         if (socket != null && !socket.isClosed()) {
             out.writeObject("LOGOUT");
             out.flush();
-            closeConnection();
         }
     }
 
