@@ -1,52 +1,56 @@
 package com.auction.test;
 
-import com.auction.common.exceptions.AuthenticationException;
+import com.auction.client.network.SocketClient;
 import com.auction.common.models.*;
-import com.auction.server.service.AuthService;
 
 public class MainTest {
     public static void main(String[] args) {
-        AuthService authService = AuthService.getInstance();
+        SocketClient socketClient = SocketClient.getInstance();
 
         System.out.println("--- BẮT ĐẦU TEST HỆ THỐNG ---");
 
-        // 1. Chuẩn bị đối tượng User trước (vì register nhận User chứ không nhận String)
-        // Lưu ý: Constructor của em phải khớp với các tham số này
-        User u1 = new Bidder(01, "UPRIZE", "2026");
-        User u2 = new Seller (02, "UPRIZE1", "2026");
-
-        // 2. Test Đăng ký
+        // 1. Test Đăng ký
         System.out.println("\n1. Test Đăng ký:");
-        // TRUYỀN CẢ ĐỐI TƯỢNG u1 VÀO ĐÂY
         try {
-            boolean reg1 = authService.register(u1);
-            boolean reg3 = authService.register(u2);
-            boolean reg2 = authService.register(u1);
+            // Đăng ký Bidder
+            String reg1 = socketClient.sendRegisterRequest("UPRIZE", "2026", "BIDDER");
+            System.out.println("Đăng ký Bidder: " + reg1);
+
+            // Đăng ký Seller
+            String reg2 = socketClient.sendRegisterRequest("UPRIZE1", "2026", "SELLER");
+            System.out.println("Đăng ký Seller: " + reg2);
+
+            // Đăng ký trùng (sẽ lỗi)
+            String reg3 = socketClient.sendRegisterRequest("UPRIZE", "2026", "BIDDER");
+            System.out.println("Đăng ký lại UPRIZE: " + reg3);
         }
-        catch (AuthenticationException e) {
-            // Nếu trùng tên, nó sẽ nhảy vào đây thay vì làm sập chương trình
-            System.out.println("Thông báo: " + e.getMessage());
+        catch (Exception e) {
+            System.out.println("Lỗi đăng ký: " + e.getMessage());
         }
 
-        // 3. Test Đăng nhập (Vẫn dùng String username, password như cũ)
+        // 2. Test Đăng nhập
         System.out.println("\n2. Test Đăng nhập:");
         try {
-            // Đăng ký xong gọi login luôn cho đúng kịch bản "vào luôn"
-            authService.login("UPRIZ", "2026");
+            // Đăng nhập
+            User loggedInUser = socketClient.sendLoginRequest("UPRIZE", "2026");
 
-
-            if (authService.isLoggedIn()) {
-                System.out.println("Đã đăng nhập thành công cho: " + authService.getCurrentUser().getUsername());
-                System.out.println("Quyền hiện tại là Bidder: " + authService.isBidder());
+            if (loggedInUser != null) {
+                System.out.println("Đã đăng nhập thành công cho: " + loggedInUser.getUserName());
+                System.out.println("Loại tài khoản: " + loggedInUser.getClass().getSimpleName());
+                System.out.println("Role: " + loggedInUser.getRole());
             }
         } catch (Exception e) {
-            System.out.println("Lỗi login: " + e.getMessage());
+            System.out.println("Lỗi đăng nhập: " + e.getMessage());
         }
 
-        // 4. Test Đăng xuất
+        // 3. Test Đăng xuất
         System.out.println("\n3. Test Đăng xuất:");
-        authService.logout();
-        System.out.println("Sau logout, có ai online không? " + authService.isLoggedIn());
+        try {
+            socketClient.sendLogoutRequest();
+            System.out.println("Đã đăng xuất thành công!");
+        } catch (Exception e) {
+            System.out.println("Lỗi đăng xuất: " + e.getMessage());
+        }
 
         System.out.println("\n--- KẾT THÚC TEST ---");
     }
