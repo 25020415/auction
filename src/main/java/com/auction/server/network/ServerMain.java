@@ -8,6 +8,7 @@ public class ServerMain {
 
     public static void main(String[] args) {
         try (ServerSocket serverSocket=new ServerSocket(PORT)){
+            System.out.println("[SERVER] Da mo cong " + PORT + " thanh cong. Dang cho ket noi...");
             while (true){
                 Socket clientSocket=serverSocket.accept();
                 Thread t= new Thread(new ClientHandler(clientSocket));
