@@ -2,30 +2,58 @@ package com.auction.server.repository;
 
 import com.auction.common.models.Auction;
 import com.auction.common.models.BidTransaction;
-
-import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
+import java.sql.*;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 public class BidDAO{
-    private static final Map<Long, List<BidTransaction>> bidHistory=new ConcurrentHashMap<>();
-
-    public void insertBid(long auctionId, BidTransaction bid){
-        bidHistory.computeIfAbsent(auctionId,k->new CopyOnWriteArrayList<>());
-        // phiên đấu giá chưa có lịch sử thì tạo danh sách mới
-        bidHistory.get(auctionId).add(bid);
+    private static class Holder {
+        private static final BidDAO INSTANCE = new BidDAO();
     }
 
-    public List<BidTransaction> getBidsByAuction(long auctionId){
-        if (!bidHistory.containsKey(auctionId)) {
-            return new ArrayList<>();
-        }
-        List<BidTransaction> history=new ArrayList<>(bidHistory.getOrDefault(auctionId,new ArrayList<>()));
-        // copy ra để sắp xếp mà ko ảnh hưởng data gốc
-        Collections.reverse(history);
-        // mới nhất lên đầu
-        return history;
+    private BidDAO() {}
 
+    public static BidDAO getInstance() {
+        return Holder.INSTANCE;
+    }
+
+    public void insertBid(long auctionId, BidTransaction bid) throws Exception {
+        String sql = "INSERT INTO bids (auction_id, bidder_id, amount, bid_time) VALUES (?, ?, ?,?)";
+
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setLong(1, auctionId);
+            ps.setLong(2, bid.getBidderId());
+            ps.setDouble(3, bid.getBidAmount());
+            ps.setTimestamp(4, Timestamp.valueOf(bid.getTimeStamp()));
+
+            int query=ps.executeUpdate();
+            System.out.println("[MySQL] Đã lưu lượt đặt giá cho phiên: " + auctionId);
+        } catch (SQLException e) {
+            throw new Exception("Lỗi khi lưu lượt đặt giá: " + e.getMessage());
+        }
+    }
+
+    public List<BidTransaction> getBidsByAuction(long auctionId) throws Exception{
+        List<BidTransaction> history = new ArrayList<>();
+        String sql = "SELECT bidder_id, amount FROM bids WHERE auction_id = ? ORDER BY bid_time DESC";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, auctionId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    BidTransaction bid = new BidTransaction(
+                            rs.getLong("bidder_id"),
+                            rs.getDouble("amount"));
+                    history.add(bid);
+                }
+            }
+        }catch (SQLException e) {
+            throw new Exception("Lỗi khi lấy lịch sử đặt giá: " + e.getMessage());
+        }
+        return history;
     }
 
     public BidTransaction getHighestBid(Auction auction) {

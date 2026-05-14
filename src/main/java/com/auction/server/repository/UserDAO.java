@@ -1,73 +1,98 @@
 package com.auction.server.repository;
 
-import com.auction.common.models.User;
+import com.auction.common.models.*;
 
+import java.sql.*;
 import java.io.*;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class UserDAO{
-    private static final Map<String, User> userTable = new ConcurrentHashMap<>();
-    private static final String FILE_PATH = "users.dat";
-
     private static class Holder {
         private static final UserDAO INSTANCE = new UserDAO();
     }
 
-    private UserDAO() {
-        loadDataFromFile();
-    }
+    private UserDAO() {}
 
     public static UserDAO getInstance() {
         return Holder.INSTANCE;
     }
 
-    public User login (String name,String pass) throws Exception{
-        User user=userTable.get(name);
+    public User login (String name,String pass) throws Exception {
+        User user=getUserByUsername(name);
         if (user==null){
             throw new Exception("Tài khoản không tồn tại!");
         }
-        if(!user.getPassWord().equals(pass)){
+        if (!user.getPassWord().equals(pass)) {
             throw new Exception("Mật khẩu không chính xác!");
         }
+
         return user;
     }
 
-    public synchronized void register ( User user) throws Exception {
-        if (user == null) {
-            throw new Exception("Dữ liệu người dùng không hợp lệ!");
+    public void register(User user) throws Exception {
+        if (getUserByUsername(user.getUserName()) != null) {
+            throw new Exception("Tên đăng nhập đã tồn tại!");
         }
-
-        if (userTable.containsKey(user.getUserName())){
-            throw new Exception ("Tên người dùng đã tồn tại!");
+        String sql="INSERT INTO users(username,password,role) VALUES(?,?,?)";
+        try(Connection conn = DBConnection.getConnection();
+            PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setString(1, user.getUserName());
+            ps.setString(2, user.getPassWord());
+            ps.setString(3, user.getRole().name());
+            int query=ps.executeUpdate();
+            if (query==0){
+                throw new Exception("Đăng ký thất bại, vui lòng thử lại sau!");
+            }
+            try(ResultSet rs=ps.getGeneratedKeys()){
+                if (rs.next()){
+                    user.setId(rs.getLong(1));
+                }
+            }
+            System.out.println("[UserDAO] Đăng ký thành công: " + user.getUserName());
         }
-        if (user.getId() <= 0) {
-            user.setId((long)userTable.size() + 1);
-        }
-        userTable.put(user.getUserName(), user);
-        saveDataToFile(); // Lưu lại vào file sau khi đăng ký thành công
-    }
-
-    private void loadDataFromFile() {
-        File file = new File(FILE_PATH);
-        if (!file.exists()) return;
-
-        try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream(file))) {
-            Map<String, User> loadedData = (Map<String, User>) ois.readObject();
-            userTable.clear();
-            userTable.putAll(loadedData);
-            System.out.println("[UserDAO] Đã nạp " + userTable.size() + " người dùng từ file.");
-        } catch (Exception e) {
-            System.err.println("[UserDAO] Lỗi nạp dữ liệu: " + e.getMessage());
+        catch(SQLException e){
+            throw new Exception ("Lỗi kết nối!");
         }
     }
 
-    private synchronized void saveDataToFile() {
-        try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(FILE_PATH))) {
-            oos.writeObject(new ConcurrentHashMap<>(userTable));
-        } catch (IOException e) {
-            System.err.println("[UserDAO] Lỗi lưu dữ liệu: " + e.getMessage());
+    public User getUserByUsername(String username) throws Exception {
+        String sql="SELECT * FROM users WHERE username=?";
+        try( Connection conn=DBConnection.getConnection();
+        PreparedStatement ps=conn.prepareStatement(sql)){
+            ps.setString(1, username);
+            try(ResultSet rs=ps.executeQuery()){
+                if (rs.next()){
+                    return mapResultSetToUser(rs);
+                }
+            }
+        }catch (SQLException e) {
+            throw new Exception("Lỗi khi tìm người dùng: " + e.getMessage());
         }
+        return null;
     }
 
+    public User mapResultSetToUser(ResultSet rs) throws SQLException, Exception{
+        User user;
+        switch (rs.getString("role")) {
+            case "BIDDER":
+                user = new Bidder();
+                break;
+
+            case "SELLER":
+                user = new Seller();
+                break;
+
+            case "ADMIN":
+                user = new Admin();
+                break;
+            default:
+                throw new Exception("Role không hợp lệ!");
+        }
+        user.setId((rs.getLong("id")));
+        user.setUserName(rs.getString("username"));
+        user.setPassWord(rs.getString("password"));
+        user.setRole(Role.valueOf(rs.getString("role")));
+        return user;
+    }
 }

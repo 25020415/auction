@@ -10,9 +10,10 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 public class Auction {
-    private final long sellerId;
+    // final
+    private long sellerId;
     private long auctionId=0;
-    private final long itemId;
+    private long itemId;
     private double currentHighestPrice;
     private BidTransaction winningBid;
     private AuctionStatus status;
@@ -20,6 +21,8 @@ public class Auction {
 
     // Bộ đếm ngược chạy ngầm
     private ScheduledExecutorService scheduler;
+
+    public Auction(){};
 
     public Auction( long sellerId, long itemId, double startingPrice, long durationInSeconds) {
         if (startingPrice < 0) {
@@ -128,7 +131,11 @@ public class Auction {
     public long getAuctionId(){return auctionId;}
     public long getSellerId(){return sellerId;}
     // Setters
-    public void setId(long id) {
+
+    public void setSellerId(long sellerId) { this.sellerId = sellerId; }
+    public void setItemId(long itemId) { this.itemId = itemId; }
+    public void setCurrentHighestPrice(double price) { this.currentHighestPrice = price; }
+    public void setAuctionId(long id) {
         if (auctionId!=0){
             throw new IllegalStateException("ID đã tồn tại và không thể thay đổi!");
         }
@@ -138,7 +145,6 @@ public class Auction {
 
     public synchronized void setStatus(AuctionStatus status) {
         this.status = status;
-
         // Nếu trạng thái mới là trạng thái kết thúc, chúng ta cần dừng scheduler
         if (status == AuctionStatus.FINISHED || status == AuctionStatus.CANCELED || status == AuctionStatus.PAID) {
             if (scheduler != null && !scheduler.isShutdown()) {

@@ -12,8 +12,8 @@ public class DatabaseFlowTest {
         try {
             // 1. Lấy instance của Service
             AuctionService auctionService = AuctionService.getInstance();
-            AuctionDAO auctionDAO = new AuctionDAO(); // Dùng để kiểm tra dữ liệu
-            BidDAO bidDAO = new BidDAO();
+            AuctionDAO auctionDAO = AuctionDAO.getInstance(); // Dùng để kiểm tra dữ liệu
+            BidDAO bidDAO = BidDAO.getInstance();
 
             System.out.println("--- BẮT ĐẦU TEST LUỒNG ĐẤU GIÁ ---");
 
