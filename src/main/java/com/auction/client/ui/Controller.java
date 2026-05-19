@@ -1,7 +1,6 @@
 package com.auction.client.ui;
 
 import com.auction.client.network.AuctionEventListener;
-import com.auction.client.network.ClientListener;
 import com.auction.client.network.SocketClient;
 import com.auction.common.models.*;
 import javafx.application.Platform;
@@ -11,18 +10,17 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.VBox;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Alert.AlertType;
 import javafx.stage.Stage;
 
 import java.util.List;
 
-public class Controller implements AuctionEventListener{
+public class Controller implements AuctionEventListener {
     @FXML private TextField txtUser;
     @FXML private PasswordField txtPass;
-    @FXML private ComboBox<String> cbRole; 
-    @FXML private VBox boxRole;  
-    @FXML private Button btnAction; 
+    @FXML private ComboBox<String> cbRole;
+    @FXML private VBox boxRole;
+    @FXML private Button btnAction;
     @FXML private Label lblStatus;
     @FXML private Button btnSelectLogin;
     @FXML private Button btnSelectRegister;
@@ -42,8 +40,9 @@ public class Controller implements AuctionEventListener{
     private void switchToLogin() {
         isRegisterMode = false;
         boxRole.setVisible(false);
-        boxRole.setManaged(false); 
+        boxRole.setManaged(false);
         btnAction.setText("ĐĂNG NHẬP");
+        lblStatus.setStyle("-fx-text-fill: black");
         lblStatus.setText("Vui lòng đăng nhập để tiếp tục");
         btnSelectLogin.setStyle("-fx-background-color: #9b9fa3;");
         btnSelectRegister.setStyle("");
@@ -95,38 +94,38 @@ public class Controller implements AuctionEventListener{
     private void handleRegister(String user, String pass, String role) {
         lblStatus.setStyle("-fx-text-fill: black");
         lblStatus.setText("Đang đăng ký...");
-        
-        // LUỒNG CHẠY THỰC TẾ GỌI ĐẾN SERVER
+
+        // LUỒNG CHẠY THỰC TẾ GỌI ĐẾN SERVER (CHỈ GỬI)
         new Thread(() -> {
             try {
                 SocketClient client = SocketClient.getInstance();
                 client.connect();
-                String status = client.sendRegisterRequest(user, pass, role);
 
-                Platform.runLater(() -> {
-                    showAlert("Đăng ký thành công! Hãy đăng nhập để tiếp tục.");
-                    switchToLogin();
-                });
+                // ĐÃ SỬA: Hàm void chỉ làm nhiệm vụ bắn lệnh, không lấy String status ở đây nữa
+                client.sendRegisterRequest(user, pass, role);
 
+                // KHÔNG chuyển màn hình ở đây, vì phải đợi Server duyệt qua Listener ngầm
             } catch (Exception e) {
                 Platform.runLater(() -> {
                     lblStatus.setStyle("-fx-text-fill: red");
-                    lblStatus.setText("Lỗi: " + e.getMessage());
+                    lblStatus.setText("Lỗi kết nối: " + e.getMessage());
                 });
             }
         }).start();
     }
 
     private void handleLogin(String user, String pass) {
-        lblStatus.setStyle("-fx-text-fill:black");
+        lblStatus.setStyle("-fx-text-fill: black");
         lblStatus.setText("Đang kiểm tra thông tin...");
+
+        // LUỒNG CHẠY THỰC TẾ GỌI ĐẾN SERVER (CHỈ GỬI)
         new Thread(() -> {
             try {
                 SocketClient.getInstance().sendLoginRequest(user, pass);
             } catch (Exception e) {
                 Platform.runLater(() -> {
                     lblStatus.setStyle("-fx-text-fill: red");
-                    lblStatus.setText("Lỗi: " + e.getMessage());
+                    lblStatus.setText("Lỗi kết nối: " + e.getMessage());
                 });
             }
         }).start();
@@ -139,17 +138,15 @@ public class Controller implements AuctionEventListener{
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/auction/main_dashboard.fxml"));
             Parent root = loader.load();
-            
-            // Lấy Controller của trang chủ để truyền quyền (ẩn/hiện nút Thêm SP)
+
             MainDashboardController dashboardController = loader.getController();
-            dashboardController.setupUserData(loggedInUser); 
-            
+            dashboardController.setupUserData(loggedInUser);
+
             Stage stage = new Stage();
             stage.setTitle("Trang chủ - Hệ thống Đấu giá");
             stage.setScene(new Scene(root));
             stage.show();
-            
-            // Đóng màn hình đăng nhập hiện tại
+
             btnAction.getScene().getWindow().hide();
         } catch (Exception ex) {
             ex.printStackTrace();
@@ -164,20 +161,26 @@ public class Controller implements AuctionEventListener{
         alert.showAndWait();
     }
 
+    // ==========================================================
+    // TẦNG TIẾP NHẬN PHẢN HỒI BẤT ĐỒNG BỘ TỪ LUỒNG MẠNG
+    // ==========================================================
+
     @Override
     public void onLoginResponse(boolean success, Object data) {
         Platform.runLater(() -> {
             if (success) {
                 User user = (User) data;
-                showAlert("Chào mừng " + user.getRole() + " " + user.getUserName()+"!");
+                showAlert("Chào mừng " + user.getRole() + " " + user.getUserName() + "!");
                 Stage currentStage = (Stage) btnAction.getScene().getWindow();
                 if (currentStage != null) {
+                    // Gọi Navigation của em để chuyển qua màn hình chính
                     NavigationManager.goToAuctionScreen(currentStage, user);
                 } else {
                     System.err.println("Lỗi: Không tìm thấy Stage!");
                 }
             } else {
-                lblStatus.setText("Lỗi: " + data.toString());
+                lblStatus.setStyle("-fx-text-fill: red");
+                lblStatus.setText("Lỗi đăng nhập: " + data.toString().replace("LOGIN_FAILED|", ""));
             }
         });
     }
@@ -187,8 +190,9 @@ public class Controller implements AuctionEventListener{
         Platform.runLater(() -> {
             if (success) {
                 showAlert("Chúc mừng bạn đã đăng kí thành công! Hãy đăng nhập để tiếp tục!");
-                switchToLogin();
+                switchToLogin(); // Quay lại giao diện đăng nhập một cách an toàn
             } else {
+                lblStatus.setStyle("-fx-text-fill: red");
                 lblStatus.setText("Lỗi đăng ký: " + message);
             }
         });
@@ -196,14 +200,22 @@ public class Controller implements AuctionEventListener{
 
     @Override
     public void onPriceUpdated(long auctionId, double newPrice) {
-        // Hàm này cực quan trọng: Khi có ai đó đặt giá, giá trên màn hình của em
-        // sẽ tự động nhảy số mà em không cần bấm nút Refresh!
         System.out.println("Sản phẩm " + auctionId + " có giá mới: " + newPrice);
     }
 
     @Override
     public void onAuctionListReceived(List<Auction> auctions) {
-        // Đổ dữ liệu vào TableView của em
+        // Đổ dữ liệu vào TableView (Sẽ xử lý ở MainDashboardController)
     }
 
+    @Override
+    public void onBidResponse(boolean success, String message) {
+        Platform.runLater(() -> {
+            if (success) {
+                showAlert("Đặt giá thành công!");
+            } else {
+                showAlert("Đặt giá thất bại: " + message);
+            }
+        });
+    }
 }

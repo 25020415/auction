@@ -19,7 +19,7 @@ public class AuctionDAO {
     }
 
     public void createAuction(Auction auction, Item item) throws Exception{
-        String sql="INSERT INTO auctions(title,descriptipn,start_price,current_price,seller_id,end_time,status) VALUES (?,?,?,?,?,?,?)";
+        String sql="INSERT INTO auctions(title,description,start_price,current_price,seller_id,end_time,status) VALUES (?,?,?,?,?,?,?)";
         try (Connection conn=DBConnection.getConnection();
         PreparedStatement ps=conn.prepareStatement(sql,Statement.RETURN_GENERATED_KEYS)){
             ps.setString(1,item.getTitle());
@@ -28,7 +28,7 @@ public class AuctionDAO {
             ps.setDouble(4,auction.getCurrentHighestPrice());
             ps.setLong(5,auction.getSellerId());
             ps.setTimestamp(6,Timestamp.valueOf(auction.getEndTime()));
-            ps.setObject(7,auction.getStatus());
+            ps.setObject(7,auction.getStatus().name());
 
             int query=ps.executeUpdate();
             if (query==0){
@@ -46,7 +46,7 @@ public class AuctionDAO {
     }
 
     public void updateAuction(Auction auction) throws Exception {
-        String sql="UPDATE auction SET status=?, current_price=?,end_time=? WHERE id=?";
+        String sql="UPDATE auctions SET status=?, current_price=?,end_time=? WHERE id=?";
         try (Connection conn=DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)){
             ps.setString(1,auction.getStatus().name());
@@ -119,7 +119,6 @@ public class AuctionDAO {
         Auction auction =new Auction();
         auction.setAuctionId(rs.getLong("id"));
         auction.setSellerId(rs.getLong("seller_id"));
-        auction.setItemId(rs.getLong("item_id"));
         // 3. Chuyển đổi String từ DB ngược về Enum AuctionStatus
         // Ví dụ: "RUNNING" trong DB sẽ trở thành AuctionStatus.RUNNING trong Java
         String statusStr = rs.getString("status");
