@@ -4,8 +4,7 @@ import com.auction.common.models.*;
 
 import java.sql.*;
 import java.io.*;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import com.auction.common.models.UserFactory;
 
 public class UserDAO{
     private static class Holder {
@@ -73,26 +72,11 @@ public class UserDAO{
     }
 
     public User mapResultSetToUser(ResultSet rs) throws SQLException, Exception{
-        User user;
-        switch (rs.getString("role")) {
-            case "BIDDER":
-                user = new Bidder();
-                break;
-
-            case "SELLER":
-                user = new Seller();
-                break;
-
-            case "ADMIN":
-                user = new Admin();
-                break;
-            default:
-                throw new Exception("Role không hợp lệ!");
-        }
-        user.setId((rs.getLong("id")));
-        user.setUserName(rs.getString("username"));
-        user.setPassWord(rs.getString("password"));
-        user.setRole(Role.valueOf(rs.getString("role")));
+        long id=rs.getLong("id");
+        String name=rs.getString("username");
+        String pass=rs.getString("password");
+        Role role=Role.valueOf(rs.getString("role"));
+        User user = UserFactory.createUser(id,name,pass,role);
         return user;
     }
 }

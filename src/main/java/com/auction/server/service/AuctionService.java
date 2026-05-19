@@ -72,7 +72,7 @@ public class AuctionService {
         }
 
         // Khởi tạo Object Auction với logic tính toán thời gian kết thúc
-        Auction auction = new Auction(user.getId(), item.getItemId(), startPrice, duration);
+        Auction auction = new Auction(item, user.getId(), item.getItemId(), startPrice, duration);
 
         // Lưu vào MySQL thông qua DAO
         auctionDAO.createAuction(auction, item);

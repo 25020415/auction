@@ -11,14 +11,15 @@
 
     <Label text="THÊM SẢN PHẨM ĐẤU GIÁ" style="-fx-font-size: 18px; -fx-font-weight: bold;"/>
 
-    <ComboBox fx:id="cbType" promptText="Chọn loại sản phẩm (Art/Electronics/Vehicle)" prefWidth="300"/>
+    <ComboBox fx:id="cbType" promptText="Chọn loại sản phẩm (ART/ ELECTRONICS/ VEHICLE)" prefWidth="300"/>
     <TextField fx:id="txtTitle" promptText="Tên sản phẩm (title)"/>
     <TextField fx:id="txtDescription" promptText="Mô tả (description)"/>
-    <TextField fx:id="txtStartPrice" promptText="Giá khởi điểm (Phải là So)"/>
-    <TextField fx:id="txtSellerId" promptText="ID Người bán (Phải là So)"/>
+    <TextField fx:id="txtStartPrice" promptText="Giá khởi điểm (Phải là Số)"/>
+    <TextField fx:id="txtSellerId" promptText="ID Người bán (Phải là Số)"/>
     <TextField fx:id="txtExtraInfo" promptText="Thông tin thêm (Tác giả / Tháng bảo hành / Hãng)"/>
+    <TextField fx:id="txtDuration" promptText="Thời gian đấu giá (phút)"/>
 
-    <Button text="Tạo và Gửi lên Server" onAction="#handleSendItem" style="-fx-background-color: #4CAF50; -fx-text-fill: white; -fx-font-weight: bold;"/>
+    <Button text="Tạo" onAction="#handleSendItem" style="-fx-background-color: #4CAF50; -fx-text-fill: white; -fx-font-weight: bold;"/>
 
     <Label fx:id="lblStatus" text=""/>
 </VBox>

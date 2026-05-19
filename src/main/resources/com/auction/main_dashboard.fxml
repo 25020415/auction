@@ -22,9 +22,11 @@
             <TableView fx:id="tableItems" VBox.vgrow="ALWAYS">
                 <columns>
                     <TableColumn text="ID" fx:id="colId" prefWidth="50"/>
-                    <TableColumn text="Tên sản phẩm" fx:id="colTitle" prefWidth="250"/>
                     <TableColumn text="Loại" fx:id="colType" prefWidth="120"/>
-                    <TableColumn text="Giá hiện tại" fx:id="colPrice" prefWidth="150"/>
+                    <TableColumn text="Tên sản phẩm" fx:id="colTitle" prefWidth="200"/>
+                    <TableColumn text="Mô tả" fx:id="colDesc" prefWidth="200"/>
+                    <TableColumn text="Giá khởi điểm" fx:id="colStartPrice" prefWidth="120"/>
+                    <TableColumn text="Thời gian kết thúc" fx:id="colEndTime" prefWidth="120"/>
                 </columns>
             </TableView>
         </VBox>

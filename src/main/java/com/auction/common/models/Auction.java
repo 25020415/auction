@@ -3,14 +3,17 @@ package com.auction.common.models;
 import com.auction.common.exceptions.AuctionClosedException;
 import com.auction.common.exceptions.InvalidBidException;
 
+import java.io.Serializable;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
-public class Auction {
+public class Auction implements Serializable {
     // final
+    private static final long serialVersionUID = 1L;
+    private Item item;
     private long sellerId;
     private long auctionId=0;
     private long itemId;
@@ -20,11 +23,11 @@ public class Auction {
     private LocalDateTime endTime;
 
     // Bộ đếm ngược chạy ngầm
-    private ScheduledExecutorService scheduler;
+    transient private ScheduledExecutorService scheduler;
 
     public Auction(){};
 
-    public Auction( long sellerId, long itemId, double startingPrice, long durationInSeconds) {
+    public Auction( Item item, long sellerId, long itemId, double startingPrice, long durationInSeconds) {
         if (startingPrice < 0) {
             throw new IllegalArgumentException("Giá khởi điểm không hợp lệ");
         }
@@ -32,6 +35,7 @@ public class Auction {
         if (durationInSeconds <= 0) {
             throw new IllegalArgumentException("Thời gian không hợp lệ");
         }
+        this.item = item;
         this.sellerId=sellerId;
         this.itemId = itemId;
         this.currentHighestPrice = startingPrice;
@@ -124,12 +128,14 @@ public class Auction {
 
     // Getters...
     public long getItemId(){ return itemId;}
+
     public AuctionStatus getStatus() { return status; }
     public double getCurrentHighestPrice() { return currentHighestPrice; }
     public BidTransaction getWinningBid() { return winningBid; }
     public LocalDateTime getEndTime(){return  endTime;}
     public long getAuctionId(){return auctionId;}
     public long getSellerId(){return sellerId;}
+    public Item getItem() { return item; }
     // Setters
 
     public void setSellerId(long sellerId) { this.sellerId = sellerId; }
