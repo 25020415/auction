@@ -12,8 +12,8 @@ public class ItemApp extends Application {
     public void start(Stage primaryStage) throws Exception {
         // Gọi file thiết kế fxml lên
         Parent root = FXMLLoader.load(getClass().getResource("item_view.fxml"));
-        
-        primaryStage.setTitle("He Thong Dau Gia - Quan Ly San Pham");
+
+        primaryStage.setTitle("Hệ Thống Đấu Giá - Quản Lý Sản Phẩm");
         primaryStage.setScene(new Scene(root, 400, 450));
         primaryStage.show();
     }

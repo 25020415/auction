@@ -1,7 +1,6 @@
 package com.auction.client.network;
 
 import com.auction.common.models.*;
-
 import java.io.*;
 import java.net.Socket;
 import java.util.List;
@@ -11,6 +10,8 @@ public class SocketClient {
     private ObjectOutputStream out;
     private ObjectInputStream in;
     private static SocketClient  instance;
+    private final String HOST = "127.0.0.1";
+    private final int PORT = 9999;
 
     private SocketClient(){}
 
@@ -35,15 +36,22 @@ public class SocketClient {
         return this.in;
     }
 
-    public void sendLoginRequest(String user, String pass) throws Exception {
+    public User sendLoginRequest(String user, String pass) throws Exception {
+        connect();
         out.writeObject("LOGIN");
         out.writeObject(user);
         out.writeObject(pass);
         out.flush();
+
+        String status = (String) in.readObject();
+        if (status.equals("LOGIN_SUCCESS")) {
+            return (User) in.readObject();
+        }
+        throw new Exception(status);
     }
 
-
-    public void sendRegisterRequest (String username, String password, String role) throws Exception {
+    public String sendRegisterRequest (String username, String password, String role) throws Exception {
+        connect();
         User newUser;
         if (role.equals("BIDDER")) {
             newUser = new Bidder(0, username, password);
@@ -57,20 +65,27 @@ public class SocketClient {
         out.writeObject("REGISTER");
         out.writeObject(newUser);
         out.flush();
+
+        String status= (String) in.readObject();
+        if (status.equals("REGISTER_SUCCESS")) {
+            return status;
+        }
+        else{
+            throw new Exception (status);
+        }
     }
 
-    public void sendLogoutRequest() throws IOException {
-        if (socket != null && !socket.isClosed()) {
-                out.writeObject("LOGOUT");
-                out.flush();
-            }
-    }
-
-    public void sendBidRequest(long auctionId, double amount) throws Exception{
-        out.writeObject("BID");
-        out.writeObject(auctionId);
-        out.writeObject(amount);
+    public void sendBidRequest(int itemId, double bidAmount) throws Exception {
+        connect();
+        out.writeObject("PLACE_BID");
+        out.writeInt(itemId);
+        out.writeDouble(bidAmount);
         out.flush();
+
+        String response = (String) in.readObject();
+        if (!response.equals("BID_SUCCESS")) {
+            throw new Exception(response);
+        }
     }
 
     public void sendCreateAuctionRequest(Item item, double startPrice, long duration) throws Exception {
@@ -99,6 +114,42 @@ public class SocketClient {
         System.out.println("[SocketClient] Da gui item test len Server!");
     }
 
+    public void sendAutoBidConfig(int itemId, double maxBid, double increment) throws Exception {
+        connect();
+        out.writeObject("SETUP_AUTO_BID");
+        out.writeInt(itemId);
+        out.writeDouble(maxBid);
+        out.writeDouble(increment);
+        out.flush();
+
+        String status = (String) in.readObject();
+        if (!status.equals("AUTOBID_ENABLED")) {
+            throw new Exception(status);
+        }
+    }
+
+    public List<Double> getPriceHistory(int itemId) throws Exception {
+        connect();
+        out.writeObject("GET_PRICE_HISTORY");
+        out.writeInt(itemId);
+        out.flush();
+
+        return (List<Double>) in.readObject();
+    }
+
+    public void checkAntiSniping(int itemId) throws Exception {
+        connect();
+        out.writeObject("CHECK_ANTI_SNIPE");
+        out.writeInt(itemId);
+        out.flush();
+    }
+
+    public void sendLogoutRequest() throws IOException {
+        if (socket != null && !socket.isClosed()) {
+            out.writeObject("LOGOUT");
+            out.flush();
+        }
+    }
 
     private void closeConnection() throws IOException {
         if (in != null) in.close();
