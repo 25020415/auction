@@ -12,60 +12,68 @@ import javafx.scene.control.TableView;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
-import java.time.LocalDateTime;
+import java.util.List;
 
 public class MainDashboardController {
 
+    public static MainDashboardController instance;
+
     @FXML private Label lblWelcome;
-    @FXML private TableView<Item> tableItems; // Đã sửa: Đổi <?> thành <Item> để lấy được đối tượng
+    @FXML private TableView<Auction> tableItems;
     @FXML private Button btnAddItem;
-    @FXML private TableColumn<Item, Long> colId;
-    @FXML private TableColumn<Item, String> colTitle;
-    @FXML private TableColumn<Item, String> colType;
-    @FXML private TableColumn<Item, Double> colPrice;
-    @FXML private TableColumn<Item, String> colDesc;
-    @FXML private TableColumn<Auction, LocalDateTime> colEndTime;
-
-
-    //Khởi tạo danh sách động để chứa dữ liệu, TableView sẽ tự động render khi list này thay đổi
-    private javafx.collections.ObservableList<Item> itemList = javafx.collections.FXCollections.observableArrayList();
+    @FXML private TableColumn<Auction, Long> colId;
+    @FXML private TableColumn<Auction, String> colTitle;
+    @FXML private TableColumn<Auction, String> colType;
+    @FXML private TableColumn<Auction, Double> colPrice;
+    @FXML private TableColumn<Auction, String> colTime;
 
     private User currentUser;
 
     @FXML
     public void initialize() {
-        if (colId != null) colId.setCellValueFactory(new javafx.scene.control.cell.PropertyValueFactory<>("id"));
+        instance = this;
+
+        if (colId != null) colId.setCellValueFactory(new javafx.scene.control.cell.PropertyValueFactory<>("auctionId"));
+        if (colTitle != null) colTitle.setCellValueFactory(new javafx.scene.control.cell.PropertyValueFactory<>("title"));
+        if (colPrice != null) colPrice.setCellValueFactory(new javafx.scene.control.cell.PropertyValueFactory<>("currentHighestPrice"));
+
         if (colType != null) {
             colType.setCellValueFactory(cellData -> {
-                // 1. Lấy đối tượng đấu giá (Auction) của dòng hiện tại
-                Item item= cellData.getValue();
-
-                // 2. Kiểm tra an toàn xem đối tượng đấu giá và vật phẩm bên trong có tồn tại không
-                if (item != null ) {
-
-                    // 3. Lấy trực tiếp tên Class con gốc ("Art", "Electronics", "Vehicle")
-                    String className = item.getClass().getSimpleName().toUpperCase();
-
-                    // 4. Trả về tên gốc này cho bảng TableView hiển thị
-                    return new javafx.beans.property.SimpleStringProperty(className);
+                Auction auction = cellData.getValue();
+                if (auction != null && auction.getType() != null) {
+                    return new javafx.beans.property.SimpleStringProperty(auction.getType().toUpperCase());
                 }
-
-                // Trả về chuỗi rỗng nếu không có dữ liệu để tránh lỗi giao diện
-                return new javafx.beans.property.SimpleStringProperty("");
+                return new javafx.beans.property.SimpleStringProperty("KHÁC");
             });
         }
-        if (colTitle != null) colTitle.setCellValueFactory(new javafx.scene.control.cell.PropertyValueFactory<>("title"));
-        if (colDesc!=null) colDesc.setCellValueFactory(new javafx.scene.control.cell.PropertyValueFactory<>("description"));
-        if (colEndTime != null) colEndTime.setCellValueFactory(new javafx.scene.control.cell.PropertyValueFactory<>("endTime"));
-        if (colPrice != null) colPrice.setCellValueFactory(new javafx.scene.control.cell.PropertyValueFactory<>("startPrice"));
+
+        // LOGIC HIỂN THỊ THỜI GIAN ĐỘNG (DYNAMIC) CỦA BẠN: RẤT CHUẨN
+        if (colTime != null) {
+            colTime.setCellValueFactory(cellData -> {
+                Auction auction = cellData.getValue();
+                if (auction == null) return new javafx.beans.property.SimpleStringProperty("");
+
+                java.time.format.DateTimeFormatter formatter = java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM");
+
+                if (auction.getStatus() == AuctionStatus.OPEN) {
+                    return new javafx.beans.property.SimpleStringProperty("Mở: " +
+                            (auction.getStartTime() != null ? auction.getStartTime().format(formatter) : ""));
+                } else if (auction.getStatus() == AuctionStatus.RUNNING) {
+                    return new javafx.beans.property.SimpleStringProperty("Đóng: " +
+                            (auction.getEndTime() != null ? auction.getEndTime().format(formatter) : ""));
+                } else {
+                    return new javafx.beans.property.SimpleStringProperty("Đã kết thúc");
+                }
+            });
+        }
 
         if (tableItems != null) {
-            // CHÚ THÍCH SỬA: Đưa danh sách dữ liệu vào TableView
-            tableItems.setItems(itemList);
-
             tableItems.setOnMouseClicked(event -> {
-                if (event.getClickCount() == 2 && tableItems.getSelectionModel().getSelectedItem() != null) {
-                    openAuctionRoom(tableItems.getSelectionModel().getSelectedItem());
+                if (event.getClickCount() == 2) {
+                    Auction selectedAuction = tableItems.getSelectionModel().getSelectedItem();
+                    if (selectedAuction != null) {
+                        openAuctionRoom(selectedAuction);
+                    }
                 }
             });
         }
@@ -75,32 +83,28 @@ public class MainDashboardController {
         this.currentUser = loggedInUser;
         lblWelcome.setText("Xin chào, " + currentUser.getUserName() + "!");
 
-        if (currentUser instanceof Bidder) {
+        String role = String.valueOf(currentUser.getRole());
+        if (role == null || "BIDDER".equalsIgnoreCase(role) || "ADMIN".equalsIgnoreCase(role)) {
             btnAddItem.setVisible(false);
             btnAddItem.setManaged(false);
-        }
-        else if (currentUser instanceof Admin) {
-            btnAddItem.setVisible(false);
-            btnAddItem.setManaged(false);
-        }
-        else if (currentUser instanceof Seller) {
+        } else if ("SELLER".equalsIgnoreCase(role)) {
             btnAddItem.setVisible(true);
             btnAddItem.setManaged(true);
         }
+
+        // Tự động tải dữ liệu lần đầu tiên ngay khi đăng nhập vào Dashboard thành công
+        handleRefresh();
     }
 
-    // Đã sửa: Thêm tham số Item để nhận biết người dùng click vào món nào
-    private void openAuctionRoom(Item selectedItem) {
+    private void openAuctionRoom(Auction selectedAuction) {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/auction/auction_room.fxml"));
             Parent root = loader.load();
-
-            // Lấy Controller của phòng đấu giá và gọi hàm truyền dữ liệu
             AuctionRoomController controller = loader.getController();
-            controller.setItemData(selectedItem);
+            controller.setItemData(selectedAuction);
 
             Stage stage = new Stage();
-            stage.setTitle("Phòng Đấu Giá Trực Tiếp - " + selectedItem.getTitle());
+            stage.setTitle("Phòng Đấu Giá Trực Tiếp - " + selectedAuction.getTitle());
             stage.setScene(new Scene(root));
             stage.initModality(Modality.APPLICATION_MODAL);
             stage.showAndWait();
@@ -114,8 +118,7 @@ public class MainDashboardController {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/auction/item_view.fxml"));
             Parent root = loader.load();
-            ItemController itemController = loader.getController();
-            itemController.setMainItemList(itemList);
+
             Stage stage = new Stage();
             stage.setTitle("Đăng Sản Phẩm Mới");
             stage.setScene(new Scene(root));
@@ -127,19 +130,45 @@ public class MainDashboardController {
     }
 
     @FXML
-    private void handleRefresh() {
+    public void handleRefresh() {
         System.out.println("Đang tải lại danh sách sản phẩm...");
+        new Thread(() -> {
+            try {
+                com.auction.client.network.SocketClient.getInstance().getAllRunningAuctions();
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }).start();
+    }
+
+    public void updateTableData(List<Auction> auctionList) {
+        javafx.application.Platform.runLater(() -> {
+            if (tableItems != null && auctionList != null) {
+                int selectedIndex = tableItems.getSelectionModel().getSelectedIndex();
+                javafx.collections.ObservableList<Auction> observableList = javafx.collections.FXCollections.observableArrayList(auctionList);
+                tableItems.setItems(observableList);
+                if (selectedIndex >= 0 && selectedIndex < observableList.size()) {
+                    tableItems.getSelectionModel().select(selectedIndex);
+                }
+                tableItems.refresh();
+            }
+        });
     }
 
     @FXML
     private void handleLogout() {
         try {
-            lblWelcome.getScene().getWindow().hide();
-
+            if (lblWelcome != null && lblWelcome.getScene() != null) {
+                lblWelcome.getScene().getWindow().hide();
+            }
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/auction/Login.fxml"));
+            Parent root = loader.load();
+            com.auction.client.ui.Controller newLoginController = loader.getController();
+            com.auction.client.network.SocketClient.getInstance().setEventListener(newLoginController);
+
             Stage stage = new Stage();
             stage.setTitle("Hệ Thống Đấu Giá Trực Tuyến - Đăng Nhập");
-            stage.setScene(new Scene(loader.load()));
+            stage.setScene(new Scene(root));
             stage.show();
         } catch (Exception e) {
             e.printStackTrace();

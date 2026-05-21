@@ -131,11 +131,13 @@ public class SocketClient {
         }
     }
 
-    public void sendCreateAuctionRequest(Item item, double startPrice, long duration) throws Exception {
+    public void sendCreateAuctionRequest(Item item, double startPrice, java.time.LocalDateTime startTime, java.time.LocalDateTime endTime) throws Exception {
+        connect();
         out.writeObject("CREATE_AUCTION");
         out.writeObject(item);
         out.writeObject(startPrice);
-        out.writeObject(duration);
+        out.writeObject(startTime);
+        out.writeObject(endTime);
         out.flush();
     }
 

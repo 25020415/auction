@@ -48,9 +48,11 @@ public class Controller implements AuctionEventListener {
         btnSelectRegister.setStyle("");
         txtUser.setText("");
         txtPass.setText("");
-        if (btnSelectLogin.getScene() != null) {
+        if (btnSelectLogin != null && btnSelectLogin.getScene() != null) {
             Stage stage = (Stage) btnSelectLogin.getScene().getWindow();
-            stage.sizeToScene();
+            if (stage != null) {
+                stage.sizeToScene();
+            }
         }
     }
 
@@ -169,14 +171,29 @@ public class Controller implements AuctionEventListener {
     public void onLoginResponse(boolean success, Object data) {
         Platform.runLater(() -> {
             if (success) {
-                User user = (User) data;
-                showAlert("Chào mừng " + user.getRole() + " " + user.getUserName() + "!");
-                Stage currentStage = (Stage) btnAction.getScene().getWindow();
-                if (currentStage != null) {
-                    // Gọi Navigation của em để chuyển qua màn hình chính
-                    NavigationManager.goToAuctionScreen(currentStage, user);
-                } else {
-                    System.err.println("Lỗi: Không tìm thấy Stage!");
+                try {
+                    // 1. Khởi tạo loader để đọc file fxml
+                    FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/auction/main_dashboard.fxml"));
+                    Parent root = loader.load();
+
+                    MainDashboardController dashboardController = loader.getController();
+
+                    // (Server trả về đối tượng User sau khi đăng nhập thành công qua biến 'data')
+                    if (data instanceof User) {
+                        User authenticatedUser = (User) data;
+                        dashboardController.setupUserData(authenticatedUser);
+                    }
+
+                    // 2. Lấy Stage hiện tại và đổi màn hình
+                    Stage stage = (Stage) btnAction.getScene().getWindow();
+                    if (stage != null) {
+                        stage.setScene(new Scene(root));
+                        stage.setTitle("Hệ Thống Đấu Giá Trực Tuyến - Trang Chủ");
+                        stage.show();
+                    }
+                } catch (Exception e) {
+                    e.printStackTrace();
+                    lblStatus.setText("Lỗi giao diện chuyển cảnh: " + e.getMessage());
                 }
             } else {
                 lblStatus.setStyle("-fx-text-fill: red");
@@ -205,7 +222,9 @@ public class Controller implements AuctionEventListener {
 
     @Override
     public void onAuctionListReceived(List<Auction> auctions) {
-        // Đổ dữ liệu vào TableView (Sẽ xử lý ở MainDashboardController)
+        if (MainDashboardController.instance != null) {
+            MainDashboardController.instance.updateTableData(auctions);
+        }
     }
 
     @Override

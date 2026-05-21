@@ -7,7 +7,7 @@ public class ItemFactory {
             try { 
                 warranty = Integer.parseInt(extraInfo); 
             } catch (Exception e) {
-                System.out.println("Loi: So thang bao hanh phai la so nguyen!");
+                warranty = 0;
             }
             return new Electronics(title, description, startPrice, sellerId, warranty);
         } else if (type.equalsIgnoreCase("Art")) {

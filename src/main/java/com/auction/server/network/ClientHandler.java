@@ -94,13 +94,14 @@ public class ClientHandler implements Runnable {
                             break;
                         }
                         try {
-                            // 2. Đọc dữ liệu theo đúng thứ tự Client gửi (Item -> double -> long)
+                            // 2. Đọc dữ liệu chuẩn xác theo luồng Client gửi
                             Item item = (Item) in.readObject();
                             double startPrice = (double) in.readObject();
-                            long duration = (long) in.readObject();
+                            java.time.LocalDateTime startTime = (java.time.LocalDateTime) in.readObject();
+                            java.time.LocalDateTime endTime = (java.time.LocalDateTime) in.readObject();
 
-                            // 3. Gọi AuctionService để xử lý nghiệp vụ lưu trữ
-                            auctionService.createNewAuction(authService.getCurrentUser(), item, startPrice, duration);
+                            // 3. Gọi AuctionService
+                            auctionService.createNewAuction(authService.getCurrentUser(), item, startPrice, startTime, endTime);
 
                             // 4. Phản hồi thành công
                             out.writeObject("CREATE_SUCCESS");

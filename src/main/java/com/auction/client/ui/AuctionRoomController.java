@@ -33,12 +33,13 @@ public class AuctionRoomController {
     }
 
     // Hàm nhận dữ liệu sản phẩm từ màn hình chính truyền sang
-    public void setItemData(Item item) {
-        this.currentItemId = (int) item.getItemId();
-        this.currentHighestPrice = item.getCurrentPrice();
+    public void setItemData(com.auction.common.models.Auction auction) {
+        this.currentItemId = (int) auction.getItemId();
+        this.currentHighestPrice = auction.getCurrentHighestPrice();
 
-        lblItemTitle.setText(item.getTitle());
-        updatePriceOnUI(item.getCurrentPrice(), "System");
+        // Lấy tên từ đối tượng auction
+        lblItemTitle.setText(auction.getTitle());
+        updatePriceOnUI(auction.getCurrentHighestPrice(), "System");
     }
 
     @FXML

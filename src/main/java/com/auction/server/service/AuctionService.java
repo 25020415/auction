@@ -62,7 +62,7 @@ public class AuctionService {
     /**
      * Tạo mới một phiên đấu giá
      */
-    public void createNewAuction(User user, Item item, double startPrice, long duration) throws Exception {
+    public void createNewAuction(User user, Item item, double startPrice, LocalDateTime startTime, LocalDateTime endTime) throws Exception {
         if (user == null) {
             throw new IllegalArgumentException("Hãy đăng nhập để đấu giá!");
         }
@@ -71,8 +71,8 @@ public class AuctionService {
             throw new Exception("Chỉ người bán hoặc Admin mới có quyền tạo phiên đấu giá.");
         }
 
-        // Khởi tạo Object Auction với logic tính toán thời gian kết thúc
-        Auction auction = new Auction(item, user.getId(), item.getItemId(), startPrice, duration);
+        // Truyền đủ thời gian vào Constructor mới
+        Auction auction = new Auction(item, user.getId(), item.getItemId(), startPrice, startTime, endTime);
 
         // Lưu vào MySQL thông qua DAO
         auctionDAO.createAuction(auction, item);

@@ -13,6 +13,7 @@ import java.util.concurrent.TimeUnit;
 public class Auction implements Serializable {
     // final
     private static final long serialVersionUID = 1L;
+    private String type;
     private Item item;
     private long sellerId;
     private long auctionId=0;
@@ -20,30 +21,30 @@ public class Auction implements Serializable {
     private double currentHighestPrice;
     private BidTransaction winningBid;
     private AuctionStatus status;
+    private String title;
+    private LocalDateTime startTime;
     private LocalDateTime endTime;
 
     // Bộ đếm ngược chạy ngầm
     transient private ScheduledExecutorService scheduler;
 
-    public Auction(){};
+    public Auction() {
+        // Constructor rỗng dành cho việc lấy dữ liệu từ Database
+    }
+    public Auction(long id, long itemId, double startPrice, LocalDateTime startTime, LocalDateTime endTime){};
 
-    public Auction( Item item, long sellerId, long itemId, double startingPrice, long durationInSeconds) {
+    public Auction(Item item, long sellerId, long itemId, double startingPrice, LocalDateTime startTime, LocalDateTime endTime) {
         if (startingPrice < 0) {
             throw new IllegalArgumentException("Giá khởi điểm không hợp lệ");
         }
-
-        if (durationInSeconds <= 0) {
-            throw new IllegalArgumentException("Thời gian không hợp lệ");
-        }
         this.item = item;
-        this.sellerId=sellerId;
+        this.sellerId = sellerId;
         this.itemId = itemId;
         this.currentHighestPrice = startingPrice;
         this.status = AuctionStatus.OPEN;
         this.winningBid = null;
-
-        // Tính toán thời gian kết thúc
-        this.endTime = LocalDateTime.now().plusSeconds(durationInSeconds);
+        this.startTime = startTime;
+        this.endTime = endTime;
         this.scheduler = Executors.newSingleThreadScheduledExecutor();
     }
 
@@ -126,9 +127,8 @@ public class Auction implements Serializable {
         }
     }
 
-    // Getters...
+    // Getters
     public long getItemId(){ return itemId;}
-
     public AuctionStatus getStatus() { return status; }
     public double getCurrentHighestPrice() { return currentHighestPrice; }
     public BidTransaction getWinningBid() { return winningBid; }
@@ -136,8 +136,14 @@ public class Auction implements Serializable {
     public long getAuctionId(){return auctionId;}
     public long getSellerId(){return sellerId;}
     public Item getItem() { return item; }
+    public String getType() { return type; }
+    public LocalDateTime getStartTime() { return startTime; }
+    public String getTitle() { return title; }
+
     // Setters
 
+    public void setType(String type) { this.type = type; }
+    public void setStartTime(LocalDateTime startTime) { this.startTime = startTime; }
     public void setSellerId(long sellerId) { this.sellerId = sellerId; }
     public void setItemId(long itemId) { this.itemId = itemId; }
     public void setCurrentHighestPrice(double price) { this.currentHighestPrice = price; }
@@ -147,6 +153,7 @@ public class Auction implements Serializable {
         }
         auctionId = id;
     }
+    public void setTitle(String title) { this.title = title; }
     public void setEndTime(LocalDateTime endTime) { this.endTime=endTime;}
 
     public synchronized void setStatus(AuctionStatus status) {
