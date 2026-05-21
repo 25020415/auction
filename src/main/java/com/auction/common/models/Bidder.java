@@ -8,6 +8,7 @@ public class Bidder extends User{
     public Bidder(long id, String username, String password) {
         super(id, username, password, Role.BIDDER);
     }
+    public Bidder(){};
 
     public Double getBalance(){
         return  balance;

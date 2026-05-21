@@ -110,8 +110,11 @@ public class ClientHandler implements Runnable {
                         break;
 
                     case "GET_ALL_AUCTIONS":
-                        // Ai cũng có thể xem danh sách đấu giá
-                        out.writeObject(auctionService.getAllRunningAuctions());
+                        synchronized (out) {
+                            out.writeObject(auctionService.getAllRunningAuctions());
+                            out.reset();
+                            out.flush();
+                        }
                         break;
 
                     case "DELETE_AUCTION":
@@ -127,9 +130,12 @@ public class ClientHandler implements Runnable {
                         break;
 
                     case "GET_BID_HISTORY":
-                        // 3.2.5 Xem lịch sử đấu giá
                         long histAuctionId = (long) in.readObject();
-                        out.writeObject(auctionService.getBidAuctionHistory(histAuctionId));
+                        synchronized (out) {
+                            out.writeObject(auctionService.getBidAuctionHistory(histAuctionId));
+                            out.reset(); // Để nhận lịch sử mới nhất nếu có người vừa thầu
+                            out.flush();
+                        }
                         break;
 
                     case "SEND_ITEM":
@@ -154,9 +160,6 @@ public class ClientHandler implements Runnable {
         } catch (EOFException e) {
         // Client đóng ứng dụng đột ngột hoặc tắt máy
         System.out.println("[Server] Client đã ngắt kết nối bình thường.");
-        } catch (SocketException e) {
-            // Lỗi vật lý như rút dây mạng
-            System.out.println("[Server] Mất kết nối vật lý với Client.");
         }catch(Exception e){
             System.err.println("Lỗi xử lý Client: " + e.getMessage());
             e.printStackTrace();
@@ -177,8 +180,10 @@ public class ClientHandler implements Runnable {
     }
 
     public void sendMessage(Object msg) throws IOException {
+        if (out == null) return;
         synchronized (out) { // Tránh xung đột khi 2 thread cùng ghi vào 1 socket
             out.writeObject(msg);
+            out.reset();
             out.flush();
         }
     }

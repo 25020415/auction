@@ -8,7 +8,7 @@ public interface AuctionEventListener {
     // Sự kiện khi nhận phản hồi đăng nhập
     void onLoginResponse(boolean success, Object data);
 
-    // Sự kiện khi nhận phản hồi đăng ký
+    // Sự kiệnkhi nhận phản hồi đăng ký
     void onRegisterResponse(boolean success, String message);
 
     // Sự kiện cập nhật danh sách đấu giá (Real-time)
@@ -16,4 +16,7 @@ public interface AuctionEventListener {
 
     // Sự kiện khi có ai đó đặt giá mới (Broadcast từ server)
     void onPriceUpdated(long auctionId, double newPrice);
+
+    void onBidResponse(boolean success, String message);
 }
+

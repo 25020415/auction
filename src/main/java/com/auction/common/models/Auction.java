@@ -3,25 +3,31 @@ package com.auction.common.models;
 import com.auction.common.exceptions.AuctionClosedException;
 import com.auction.common.exceptions.InvalidBidException;
 
+import java.io.Serializable;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
-public class Auction {
-    private final long sellerId;
+public class Auction implements Serializable {
+    // final
+    private static final long serialVersionUID = 1L;
+    private Item item;
+    private long sellerId;
     private long auctionId=0;
-    private final long itemId;
+    private long itemId;
     private double currentHighestPrice;
     private BidTransaction winningBid;
     private AuctionStatus status;
     private LocalDateTime endTime;
 
     // Bộ đếm ngược chạy ngầm
-    private ScheduledExecutorService scheduler;
+    transient private ScheduledExecutorService scheduler;
 
-    public Auction( long sellerId, long itemId, double startingPrice, long durationInSeconds) {
+    public Auction(){};
+
+    public Auction( Item item, long sellerId, long itemId, double startingPrice, long durationInSeconds) {
         if (startingPrice < 0) {
             throw new IllegalArgumentException("Giá khởi điểm không hợp lệ");
         }
@@ -29,6 +35,7 @@ public class Auction {
         if (durationInSeconds <= 0) {
             throw new IllegalArgumentException("Thời gian không hợp lệ");
         }
+        this.item = item;
         this.sellerId=sellerId;
         this.itemId = itemId;
         this.currentHighestPrice = startingPrice;
@@ -121,14 +128,20 @@ public class Auction {
 
     // Getters...
     public long getItemId(){ return itemId;}
+
     public AuctionStatus getStatus() { return status; }
     public double getCurrentHighestPrice() { return currentHighestPrice; }
     public BidTransaction getWinningBid() { return winningBid; }
     public LocalDateTime getEndTime(){return  endTime;}
     public long getAuctionId(){return auctionId;}
     public long getSellerId(){return sellerId;}
+    public Item getItem() { return item; }
     // Setters
-    public void setId(long id) {
+
+    public void setSellerId(long sellerId) { this.sellerId = sellerId; }
+    public void setItemId(long itemId) { this.itemId = itemId; }
+    public void setCurrentHighestPrice(double price) { this.currentHighestPrice = price; }
+    public void setAuctionId(long id) {
         if (auctionId!=0){
             throw new IllegalStateException("ID đã tồn tại và không thể thay đổi!");
         }
@@ -138,7 +151,6 @@ public class Auction {
 
     public synchronized void setStatus(AuctionStatus status) {
         this.status = status;
-
         // Nếu trạng thái mới là trạng thái kết thúc, chúng ta cần dừng scheduler
         if (status == AuctionStatus.FINISHED || status == AuctionStatus.CANCELED || status == AuctionStatus.PAID) {
             if (scheduler != null && !scheduler.isShutdown()) {

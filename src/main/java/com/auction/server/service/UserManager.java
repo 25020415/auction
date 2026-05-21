@@ -23,12 +23,20 @@ public class UserManager {
 
     //ĐĂNG KÝ
     public void register(User user) throws Exception {
+        if (user==null || user.getUserName() == null || user.getUserName().isEmpty()
+        || user.getPassWord()==null || user.getPassWord().isEmpty()){
+            throw new Exception (" Thông tin không được để trống!");
+        }
         userDAO.register(user);
-        // chỉ lo ghi danh vào DB
+        System.out.println("[UserManager] Đã đăng ký thành công người dùng: " + user.getUserName());
     }
 
-    public User getUserDetails(String username) {
-        // Gọi DAO để lấy thông tin
-        return null;
+    public User login (String name, String pass) throws Exception{
+        if (name == null || name.isEmpty() || pass == null || pass.isEmpty()) {
+            throw new Exception (" Thông tin không được để trống!");
+        }
+        User user=userDAO.login(name,pass);
+        System.out.println("[UserManager] Người dùng " + name + " đã đăng nhập thành công.");
+        return user;
     }
 }

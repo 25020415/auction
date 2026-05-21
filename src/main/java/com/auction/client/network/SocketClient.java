@@ -3,54 +3,106 @@ package com.auction.client.network;
 import com.auction.common.models.*;
 import java.io.*;
 import java.net.Socket;
+import java.net.SocketException;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class SocketClient {
     private Socket socket;
     private ObjectOutputStream out;
     private ObjectInputStream in;
-    private static SocketClient  instance;
+    private static SocketClient instance;
     private final String HOST = "127.0.0.1";
     private final int PORT = 9999;
+
+    private volatile Thread listenerThread;
+    private volatile ClientListener clientListener;
+    private static final Logger logger = Logger.getLogger(SocketClient.class.getName());
 
     private SocketClient(){}
 
     public static SocketClient getInstance(){
         if (instance == null){
-            instance=new SocketClient();
+            instance = new SocketClient();
         }
         return instance;
     }
 
-    public void connect() throws IOException {
+    public synchronized void connect() throws IOException {
         if (socket == null || socket.isClosed()) {
-            socket = new Socket("127.0.0.1", 9999);
+            socket = new Socket(HOST, PORT);
             out = new ObjectOutputStream(socket.getOutputStream());
             out.flush();
-            // gửi đi luôn
             in = new ObjectInputStream(socket.getInputStream());
+            logger.info("Connected to server " + HOST + ":" + PORT);
         }
     }
 
-    public ObjectInputStream getIn() {
+    // lazy-get: đảm bảo connect trước khi trả về stream (giữ tương thích)
+    public synchronized ObjectInputStream getIn() throws IOException {
+        if (in == null) {
+            connect();
+        }
         return this.in;
     }
 
-    public User sendLoginRequest(String user, String pass) throws Exception {
+    // Bắt đầu listener do SocketClient quản lý
+    public synchronized void startListener(AuctionEventListener eventListener) throws IOException {
+        connect(); // ensure streams exist
+
+        if (listenerThread != null && listenerThread.isAlive()) {
+            logger.info("Listener already running");
+            return;
+        }
+
+        clientListener = new ClientListener(in, eventListener);
+        listenerThread = new Thread(clientListener, "ClientListenerThread");
+        listenerThread.setDaemon(true);
+        listenerThread.start();
+        logger.info("Started ClientListener thread");
+    }
+
+    // Dừng listener và đóng stream để giải phóng blocking readObject
+    public synchronized void stopListener() {
+        try {
+            closeConnection();
+        } catch (IOException e) {
+            logger.log(Level.WARNING, "Error while closing connection", e);
+        }
+
+        if (listenerThread != null) {
+            try {
+                listenerThread.join(2000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            listenerThread = null;
+        }
+
+        clientListener = null;
+        logger.info("Stopped ClientListener");
+    }
+
+    // Ngắt hoàn toàn kết nối
+    public synchronized void disconnect() {
+        stopListener();
+        try {
+            if (socket != null && !socket.isClosed()) socket.close();
+        } catch (IOException e) {
+            logger.log(Level.WARNING, "Error while disconnecting socket", e);
+        }
+    }
+
+    public void sendLoginRequest(String user, String pass) throws Exception {
         connect();
         out.writeObject("LOGIN");
         out.writeObject(user);
         out.writeObject(pass);
         out.flush();
-
-        String status = (String) in.readObject();
-        if (status.equals("LOGIN_SUCCESS")) {
-            return (User) in.readObject();
-        }
-        throw new Exception(status);
     }
 
-    public String sendRegisterRequest (String username, String password, String role) throws Exception {
+    public void sendRegisterRequest (String username, String password, String role) throws Exception {
         connect();
         User newUser;
         if (role.equals("BIDDER")) {
@@ -61,18 +113,9 @@ public class SocketClient {
             newUser = new Admin(0, username, password);
         }
 
-        // 2. Gửi lệnh REGISTER lên Server
         out.writeObject("REGISTER");
         out.writeObject(newUser);
         out.flush();
-
-        String status= (String) in.readObject();
-        if (status.equals("REGISTER_SUCCESS")) {
-            return status;
-        }
-        else{
-            throw new Exception (status);
-        }
     }
 
     public void sendBidRequest(int itemId, double bidAmount) throws Exception {
@@ -111,7 +154,7 @@ public class SocketClient {
         out.writeObject("SEND_ITEM");
         out.writeObject(item);
         out.flush();
-        System.out.println("[SocketClient] Da gui item test len Server!");
+        logger.info("[SocketClient] Đã gửi item test lên Server!");
     }
 
     public void sendAutoBidConfig(int itemId, double maxBid, double increment) throws Exception {
@@ -151,10 +194,35 @@ public class SocketClient {
         }
     }
 
-    private void closeConnection() throws IOException {
-        if (in != null) in.close();
-        if (out != null) out.close();
-        if (socket != null) socket.close();
+    // public closeConnection để stop listener bằng cách đóng stream/socket
+    public synchronized void closeConnection() throws IOException {
+        if (in != null) {
+            try { in.close(); } catch (IOException ignored) {}
+            in = null;
+        }
+        if (out != null) {
+            try { out.close(); } catch (IOException ignored) {}
+            out = null;
+        }
+        if (socket != null) {
+            try { socket.close(); } catch (IOException ignored) {}
+            socket = null;
+        }
     }
-}
 
+    // giả sử clientListener là đối tượng ClientListener đang chạy (được tạo trong startListener)
+    public synchronized void setEventListener(AuctionEventListener newListener) {
+        if (clientListener != null) {
+            clientListener.setListener(newListener);
+        } else {
+            // nếu listener chưa chạy → khởi chạy mới
+            try {
+                startListener(newListener);
+            } catch (IOException e) {
+                // log lỗi, caller sẽ phải xử lý
+                e.printStackTrace();
+            }
+        }
+    }
+
+}

@@ -11,8 +11,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 public class AuctionService {
-    private final AuctionDAO auctionDAO = new AuctionDAO();
-    private final BidDAO bidDAO = new BidDAO();
+    // Sửa thành Singleton để đồng bộ với Repository
+    private final AuctionDAO auctionDAO = AuctionDAO.getInstance();
+    private final BidDAO bidDAO = BidDAO.getInstance();
 
     private static class Holder {
         private static final AuctionService INSTANCE = new AuctionService();
@@ -24,74 +25,111 @@ public class AuctionService {
         return Holder.INSTANCE;
     }
 
-    public synchronized void handlePlaceBid(User user, long auctionId, double amount) throws AuctionClosedException, InvalidBidException,Exception {
+    /**
+     * Xử lý logic đặt giá của người dùng
+     */
+    public synchronized void handlePlaceBid(User user, long auctionId, double amount) throws Exception {
         if (user == null) {
             throw new IllegalArgumentException("Hãy đăng nhập để đấu giá!");
         }
+
         Auction auction = auctionDAO.getAuctionById(auctionId);
         if (auction == null) {
             throw new Exception("Không tìm thấy phiên đấu giá!");
         }
-        // 2. Logic phân quyền: Người bán không được tự đấu giá
+
+        // 1. Kiểm tra quyền: Người bán không được tự đấu giá mặt hàng của mình
         if (user.getId() == auction.getSellerId()) {
             throw new InvalidBidException("Bạn không thể tự đấu giá trên mặt hàng của mình.");
         }
+
+        // 2. Thực hiện đặt giá trong logic của Object Auction (kiểm tra giá, thời gian, trạng thái)
         boolean success = auction.placeBid(user.getId(), amount);
 
         if (success) {
-            // 4. Lưu lịch sử vào BidDAO
+            // 3. Lưu lượt thầu vào lịch sử thầu (MySQL)
             BidTransaction bid = new BidTransaction(user.getId(), amount);
             bidDAO.insertBid(auctionId, bid);
+
+            // 4. Cập nhật giá cao nhất và thông tin phiên đấu giá (MySQL)
             auctionDAO.updateAuction(auction);
-            ClientManager.getInstance().broadcast("UPDATE_PRICE|" + auctionId + "|" + amount);
+
+            // 5. Thông báo cho tất cả client đang kết nối về giá mới
+            ClientManager.getInstance().broadcast("UPDATE_PRICE|" + auctionId + "|" + amount + "|" + user.getUserName());
         }
     }
 
+    /**
+     * Tạo mới một phiên đấu giá
+     */
     public void createNewAuction(User user, Item item, double startPrice, long duration) throws Exception {
-        if (user.getRole() != Role.SELLER) {
-            throw new Exception("Chỉ người bán mới có quyền tạo phiên đấu giá.");
+        if (user == null) {
+            throw new IllegalArgumentException("Hãy đăng nhập để đấu giá!");
         }
-        Auction auction = new Auction(user.getId(), item.getItemId(), startPrice, duration);
+
+        if (user.getRole() != Role.SELLER && user.getRole() != Role.ADMIN) {
+            throw new Exception("Chỉ người bán hoặc Admin mới có quyền tạo phiên đấu giá.");
+        }
+
+        // Khởi tạo Object Auction với logic tính toán thời gian kết thúc
+        Auction auction = new Auction(item, user.getId(), item.getItemId(), startPrice, duration);
+
+        // Lưu vào MySQL thông qua DAO
         auctionDAO.createAuction(auction, item);
+
+        // Kích hoạt bộ đếm ngược trong RAM
+        AuctionManager.startAuction(auction.getAuctionId());
+
+        System.out.println("[AuctionService] Phiên đấu giá mới được tạo bởi: " + user.getUserName());
     }
 
+    /**
+     * Xóa/Hủy phiên đấu giá
+     */
     public void deleteAuction(User user, long auctionId) throws Exception {
+        if (user == null) {
+            throw new IllegalArgumentException("Hãy đăng nhập để đấu giá!");
+        }
+
         Auction auction = auctionDAO.getAuctionById(auctionId);
         if (auction == null) {
             throw new Exception("Phiên đấu giá không tồn tại.");
-        }
-
-        if (auction.getStatus()==AuctionStatus.RUNNING) {
-            throw new Exception("Không thể xóa phiên đang diễn ra!");
         }
 
         // Phân quyền: Chỉ ADMIN hoặc chính chủ SELLER mới được xóa
         if (user.getRole() != Role.ADMIN && user.getId() != auction.getSellerId()) {
             throw new Exception("Bạn không có quyền hủy phiên đấu giá này.");
         }
-        auction.endAuction(); // Dừng scheduler nếu có
-        auctionDAO.deleteAuction(auctionId);
+
+        // Quan trọng: Phải dừng bộ đếm (scheduler) trong RAM nếu đang chạy
+        AuctionManager.removeAuction(auctionId);
     }
 
-    public List<Auction> getAllRunningAuctions() {
+    /**
+     * Lấy danh sách phiên đang chạy và cập nhật trạng thái nếu đã hết hạn
+     */
+    public List<Auction> getAllRunningAuctions() throws Exception {
         List<Auction> auctions = auctionDAO.getAllRunningAuctions();
         LocalDateTime now = LocalDateTime.now();
-        // (Tùy chọn) Trước khi gửi về Client, ta có thể kiểm tra thời gian
-        // để cập nhật trạng thái RUNNING -> FINISHED nếu cần.
+
         for (Auction a : auctions) {
-            if ((a.getStatus() == AuctionStatus.RUNNING) && (now.isAfter(a.getEndTime()))) {
+            // Logic tự động đóng phiên nếu thời gian hiện tại đã vượt quá endTime
+            if (now.isAfter(a.getEndTime())) {
                 try {
-                    a.setStatus(AuctionStatus.FINISHED);
-                    auctionDAO.updateAuction(a);
+                    a.endAuction(); // Cập nhật trạng thái FINISHED/CANCELED trong RAM
+                    auctionDAO.updateAuction(a); // Đồng bộ vào MySQL
                 } catch (Exception e) {
-                    e.printStackTrace();
+                    System.err.println("Lỗi tự động cập nhật phiên " + a.getAuctionId());
                 }
             }
         }
         return auctions;
     }
 
-    public List<BidTransaction> getBidAuctionHistory(long auctionId) {
+    /**
+     * Lấy lịch sử các lượt thầu
+     */
+    public List<BidTransaction> getBidAuctionHistory(long auctionId) throws Exception {
         return bidDAO.getBidsByAuction(auctionId);
     }
 }

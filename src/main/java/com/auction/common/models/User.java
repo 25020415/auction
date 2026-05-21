@@ -11,6 +11,8 @@ public abstract class User implements Serializable {
     private static final long serialVersionUID = 1L;
     protected Role role;
 
+    public User(){};
+
     public User(long i,String u, String p, Role r) {
         id=i;
         userName = u;
@@ -21,11 +23,10 @@ public abstract class User implements Serializable {
     public String getUserName() { return userName; }
     public String getPassWord() { return passWord; }
     public long getId() { return id; }
-
-
-    public void setUsername(String u) { userName = u; }
-    public void setPassword(String p) { passWord = p; }
-    public void setId(long i) { id=i;}
-
     public Role getRole() { return role; }
+
+    public void setUserName(String u) { userName = u; }
+    public void setPassWord(String p) { passWord = p; }
+    public void setId(long i) { id=i;}
+    public void setRole(Role r) { role=r; }
 }

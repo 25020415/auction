@@ -5,4 +5,5 @@ public class Seller extends User {
     public Seller(long id, String username, String password) {
         super(id, username, password,Role.SELLER);
     }
+    public Seller(){};
 }

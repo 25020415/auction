@@ -1,5 +1,6 @@
 package com.auction.client.ui;
 
+import com.auction.client.network.SocketClient;
 import com.auction.common.models.User;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -17,14 +18,14 @@ public class NavigationManager {
     public static void goToAuctionScreen(Stage stage, User user) {
         try {
             // 1. Khởi tạo Loader
-            FXMLLoader loader = new FXMLLoader(NavigationManager.class.getResource("/com/auction/Auction.fxml"));
+            FXMLLoader loader = new FXMLLoader(NavigationManager.class.getResource("/com/auction/main_dashboard.fxml"));
 
             // 2. Tải giao diện
             Parent root = loader.load();
 
             // 3. Lấy Controller của màn hình chính và truyền dữ liệu
-            AuctionController controller = loader.getController();
-            controller.initializeData(user);
+            MainDashboardController controller = loader.getController();
+            controller.initialize();
 
             // 4. Hiển thị màn hình mới
             Scene scene = new Scene(root);

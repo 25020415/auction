@@ -2,64 +2,97 @@ package com.auction.client.network;
 
 import com.auction.common.models.User;
 import javafx.application.Platform;
-
+import java.io.EOFException;
 import java.io.ObjectInputStream;
+import java.net.SocketException;
 import java.util.List;
-import com.auction.common.models.User;
+
 public class ClientListener implements Runnable {
     private ObjectInputStream in;
-    private AuctionEventListener listener;
+    private volatile AuctionEventListener listener;
 
     public ClientListener(ObjectInputStream in, AuctionEventListener listener) {
         this.in = in;
         this.listener = listener;
     }
 
+    public void setListener(AuctionEventListener listener) {
+        this.listener = listener;
+    }
     @Override
     public void run() {
         try {
             while (true) {
-                Object obj = in.readObject();
-                if (obj==null){
+                Object obj;
+                try {
+                    obj = in.readObject(); // blocking
+                } catch (EOFException | SocketException eof) {
+                    System.out.println("[ClientListener] Stream/socket đóng, thoát listener.");
                     break;
                 }
-                if (obj instanceof String) {
-                    handleStringMessage((String) obj);
-                }
-                else if (obj instanceof User) {
-                // Nếu nhận được object User -> Đăng nhập thành công
-                Platform.runLater(() -> listener.onLoginResponse(true, obj));
-                } else if (obj instanceof List) {
-                    // Nếu nhận được List -> Cập nhật danh sách đấu giá
-                    Platform.runLater(() -> listener.onAuctionListReceived((List) obj));
+
+                if (obj == null) {
+                    break;
                 }
 
+                if (obj instanceof String) {
+                    handleStringMessage((String) obj);
+                } else if (obj instanceof User) {
+                    Platform.runLater(() -> listener.onLoginResponse(true, obj));
+                } else if (obj instanceof List) {
+                    Platform.runLater(() -> listener.onAuctionListReceived((List) obj));
+                } else {
+                    System.out.println("[ClientListener] Nhận object không xác định: " + obj.getClass());
+                }
             }
         } catch (Exception e) {
-            System.out.println("Mất kết nối Server.");
+            System.out.println("[ClientListener] Listener terminated: " + e.getMessage());
         }
     }
 
     private void handleStringMessage(String msg) {
         String[] parts = msg.split("\\|");
-        switch (parts[0]) {
+        String header = parts[0];
+
+        switch (header) {
+            case "LOGIN_SUCCESS":
+                try {
+                    Object userObj = in.readObject();
+                    if (userObj instanceof User) {
+                        Platform.runLater(() -> listener.onLoginResponse(true, userObj));
+                    }
+                } catch (Exception e) {
+                    System.err.println("Lỗi đọc dữ liệu User sau khi đăng nhập thành công.");
+                }
+                break;
             case "LOGIN_FAILED":
-                listener.onLoginResponse(false, parts[1]);
+                Platform.runLater(() -> listener.onLoginResponse(false, parts.length > 1 ? parts[1] : "Unknown"));
                 break;
+
             case "REGISTER_SUCCESS":
-                listener.onRegisterResponse(true, "Đăng ký thành công!");
+                Platform.runLater(() -> listener.onRegisterResponse(true, "Đăng ký tài khoản thành công!"));
                 break;
+
             case "REGISTER_FAILED":
-                listener.onRegisterResponse(false, parts[1]);
+                Platform.runLater(() -> listener.onRegisterResponse(false, parts.length > 1 ? parts[1] : "Unknown"));
                 break;
-            case "UPDATE_PRICE": // Server broadcast giá mới
-                listener.onPriceUpdated(Long.parseLong(parts[1]), Double.parseDouble(parts[2]));
+
+            case "UPDATE_PRICE":
+                long auctionId = Long.parseLong(parts[1]);
+                double newPrice = Double.parseDouble(parts[2]);
+                Platform.runLater(() -> listener.onPriceUpdated(auctionId, newPrice));
                 break;
+
             case "BID_SUCCESS":
-                // Báo cho UI hiện thông báo thành công
+                Platform.runLater(() -> listener.onBidResponse(true, "Đặt giá thành công!"));
                 break;
+
             case "BID_FAILED":
-                System.err.println("Lỗi đặt giá: " + parts[1]);
+                Platform.runLater(() -> listener.onBidResponse(false, parts.length > 1 ? parts[1] : "Unknown"));
+                break;
+
+            default:
+                System.out.println("[ClientListener] Nhận thông điệp chưa phân loại: " + msg);
                 break;
         }
     }
