@@ -18,5 +18,7 @@ public interface AuctionEventListener {
     void onPriceUpdated(long auctionId, double newPrice, String bidderName);
 
     void onBidResponse(boolean success, String message);
+
+    void onBidHistoryReceived(List<com.auction.common.models.BidTransaction> history);
 }
 

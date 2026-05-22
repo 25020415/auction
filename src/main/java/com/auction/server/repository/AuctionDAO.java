@@ -129,6 +129,7 @@ public class AuctionDAO {
         auction.setType(rs.getString("type"));
         auction.setSellerId(rs.getLong("seller_id"));
         auction.setCurrentHighestPrice(rs.getDouble("current_price"));
+        auction.setStartPrice(rs.getDouble("start_price"));
 
         // 3. Chuyển đổi String từ DB ngược về Enum AuctionStatus
         String statusStr = rs.getString("status");

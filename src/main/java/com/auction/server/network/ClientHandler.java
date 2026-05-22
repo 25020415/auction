@@ -81,7 +81,35 @@ public class ClientHandler implements Runnable {
                         long auctionId = (long) in.readObject();
                         double bidAmount = (double) in.readObject();
 
+                        System.out.println("[Server] Có lệnh đặt giá: " + bidAmount + " cho phiên " + auctionId);
+
                         handleBid(auctionId, bidAmount);
+                        break;
+
+                    case "SETUP_AUTO_BID":
+                        long autoBidAuctionId = in.readLong();
+                        double maxBid = in.readDouble();
+                        double increment = in.readDouble();
+
+                        try {
+                            // Gọi luồng xử lý Auto-Bid đã được xây dựng trong AuctionService
+                            auctionService.enableAutoBid(authService.getCurrentUser(), autoBidAuctionId, maxBid, increment);
+
+                            out.writeObject("AUTOBID_SUCCESS");
+                        } catch (Exception e) {
+                            out.writeObject("AUTOBID_FAILED|" + e.getMessage());
+                        }
+                        break;
+
+                    case "CANCEL_AUTO_BID":
+                        long cancelAuctionId = in.readLong();
+                        try {
+                            // Gọi luồng xóa Bot trong AuctionService
+                            auctionService.cancelAutoBid(authService.getCurrentUser().getId(), cancelAuctionId);
+                            out.writeObject("CANCEL_AUTOBID_SUCCESS");
+                        } catch (Exception e) {
+                            out.writeObject("CANCEL_AUTOBID_FAILED|" + e.getMessage());
+                        }
                         break;
 
                     case "CREATE_AUCTION":
@@ -133,8 +161,9 @@ public class ClientHandler implements Runnable {
                     case "GET_BID_HISTORY":
                         long histAuctionId = (long) in.readObject();
                         synchronized (out) {
+                            out.writeObject("BID_HISTORY_SUCCESS"); // THÊM DÒNG NÀY ĐỂ GẮN NHÃN
                             out.writeObject(auctionService.getBidAuctionHistory(histAuctionId));
-                            out.reset(); // Để nhận lịch sử mới nhất nếu có người vừa thầu
+                            out.reset();
                             out.flush();
                         }
                         break;

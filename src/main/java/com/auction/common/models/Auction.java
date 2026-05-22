@@ -18,6 +18,7 @@ public class Auction implements Serializable {
     private long sellerId;
     private long auctionId=0;
     private long itemId;
+    private double startPrice;
     private double currentHighestPrice;
     private BidTransaction winningBid;
     private AuctionStatus status;
@@ -42,6 +43,7 @@ public class Auction implements Serializable {
         this.sellerId = sellerId;
         this.itemId = itemId;
         this.currentHighestPrice = startingPrice;
+        this.startPrice = startingPrice;
         this.status = AuctionStatus.OPEN;
         this.winningBid = null;
         this.startTime = startTime;
@@ -160,9 +162,11 @@ public class Auction implements Serializable {
     public LocalDateTime getStartTime() { return startTime; }
     public String getTitle() { return title; }
     public String getDescription() { return description; }
+    public double getStartPrice() { return startPrice; }
     // Setters
 
     public void setType(String type) { this.type = type; }
+    public void setStartPrice(double startPrice) { this.startPrice = startPrice; }
     public void setStartTime(LocalDateTime startTime) { this.startTime = startTime; }
     public void setSellerId(long sellerId) { this.sellerId = sellerId; }
     public void setItemId(long itemId) { this.itemId = itemId; }

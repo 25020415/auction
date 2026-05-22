@@ -119,6 +119,17 @@ public class ClientListener implements Runnable {
                 Platform.runLater(() -> listener.onPriceUpdated(auctionId, newPrice, bidderName));
                 break;
 
+            case "BID_HISTORY_SUCCESS":
+                try {
+                    Object historyObj = in.readObject();
+                    if (historyObj instanceof List) {
+                        Platform.runLater(() -> listener.onBidHistoryReceived((List<com.auction.common.models.BidTransaction>) historyObj));
+                    }
+                } catch (Exception e) {
+                    System.err.println("Lỗi đọc lịch sử: " + e.getMessage());
+                }
+                break;
+
             case "BID_SUCCESS":
                 try {
                     in.readObject();
@@ -128,6 +139,27 @@ public class ClientListener implements Runnable {
 
             case "BID_FAILED":
                 Platform.runLater(() -> listener.onBidResponse(false, parts.length > 1 ? parts[1] : "Unknown"));
+                break;
+
+            case "AUTOBID_SUCCESS":
+                Platform.runLater(() -> {
+                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION);
+                    alert.setTitle("Thành công");
+                    alert.setHeaderText(null);
+                    alert.setContentText("Cài đặt Auto-Bid thành công! Hệ thống sẽ tự động trả giá giúp bạn.");
+                    alert.showAndWait();
+                });
+                break;
+
+            case "AUTOBID_FAILED":
+                String autoBidErr = parts.length > 1 ? parts[1] : "Lỗi không xác định";
+                Platform.runLater(() -> {
+                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
+                    alert.setTitle("Thất bại");
+                    alert.setHeaderText(null);
+                    alert.setContentText("Không thể cài đặt Auto-Bid: " + autoBidErr);
+                    alert.showAndWait();
+                });
                 break;
 
             case "UPDATE_STATUS_SUCCESS":

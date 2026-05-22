@@ -38,7 +38,13 @@ public class BidDAO{
 
     public List<BidTransaction> getBidsByAuction(long auctionId) throws Exception{
         List<BidTransaction> history = new ArrayList<>();
-        String sql = "SELECT bidder_id, amount FROM bids WHERE auction_id = ? ORDER BY bid_time DESC";
+
+        String sql = "SELECT b.bidder_id, b.amount, b.bid_time, u.username " +
+                "FROM bids b " +
+                "JOIN users u ON b.bidder_id = u.id " +
+                "WHERE b.auction_id = ? " +
+                "ORDER BY b.bid_time DESC";
+
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setLong(1, auctionId);
@@ -47,10 +53,15 @@ public class BidDAO{
                     BidTransaction bid = new BidTransaction(
                             rs.getLong("bidder_id"),
                             rs.getDouble("amount"));
+                    // Gắn thêm thời gian vào đối tượng
+                    if (rs.getTimestamp("bid_time") != null) {
+                        bid.setTimeStamp(rs.getTimestamp("bid_time").toLocalDateTime());
+                    }
+                    bid.setBidderName(rs.getString("username"));
                     history.add(bid);
                 }
             }
-        }catch (SQLException e) {
+        } catch (SQLException e) {
             throw new Exception("Lỗi khi lấy lịch sử đặt giá: " + e.getMessage());
         }
         return history;

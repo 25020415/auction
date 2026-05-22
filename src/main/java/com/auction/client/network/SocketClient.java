@@ -160,11 +160,13 @@ public class SocketClient {
         out.writeDouble(maxBid);
         out.writeDouble(increment);
         out.flush();
+    }
 
-        String status = (String) in.readObject();
-        if (!status.equals("AUTOBID_ENABLED")) {
-            throw new Exception(status);
-        }
+    public void sendCancelAutoBid(long auctionId) throws Exception {
+        connect();
+        out.writeObject("CANCEL_AUTO_BID");
+        out.writeLong(auctionId);
+        out.flush();
     }
 
     public List<Double> getPriceHistory(int itemId) throws Exception {
@@ -199,6 +201,13 @@ public class SocketClient {
         out.writeObject("UPDATE_AUCTION_STATUS");
         out.writeObject(auctionId);
         out.writeObject(newStatus);
+        out.flush();
+    }
+
+    public void requestBidHistory(long auctionId) throws Exception {
+        connect();
+        out.writeObject("GET_BID_HISTORY");
+        out.writeObject(auctionId);
         out.flush();
     }
 

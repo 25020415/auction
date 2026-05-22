@@ -132,7 +132,7 @@ public class MainDashboardController implements com.auction.client.network.Aucti
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/auction/auction_room.fxml"));
             Parent root = loader.load();
             AuctionRoomController controller = loader.getController();
-            controller.setItemData(selectedAuction);
+            controller.setItemData(selectedAuction, String.valueOf(currentUser.getRole()));
 
             // Lưu lại tham chiếu của phòng đang mở
             this.activeRoomController = controller;
@@ -232,7 +232,24 @@ public class MainDashboardController implements com.auction.client.network.Aucti
     public void onRegisterResponse(boolean success, String message) {}
 
     @Override
-    public void onBidResponse(boolean success, String message) {}
+    public void onBidResponse(boolean success, String message) {
+        javafx.application.Platform.runLater(() -> {
+            javafx.scene.control.Alert alert = new javafx.scene.control.Alert(
+                    success ? javafx.scene.control.Alert.AlertType.INFORMATION : javafx.scene.control.Alert.AlertType.ERROR
+            );
+            alert.setTitle(success ? "Thành công" : "Lỗi đặt giá");
+            alert.setHeaderText(null);
+            alert.setContentText(message);
+            alert.showAndWait();
+        });
+    }
+
+    @Override
+    public void onBidHistoryReceived(List<BidTransaction> history) {
+        if (activeRoomController != null) {
+            activeRoomController.loadBidHistory(history);
+        }
+    }
 
     // Hàm hiển thị Popup Thanh toán (Mock Checkout)
     private void showPaymentDialog(Auction auction) {

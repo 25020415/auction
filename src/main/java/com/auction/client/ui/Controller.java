@@ -237,4 +237,7 @@ public class Controller implements AuctionEventListener {
             }
         });
     }
+
+    @Override
+    public void onBidHistoryReceived(List<BidTransaction> history) {}
 }

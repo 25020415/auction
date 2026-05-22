@@ -34,25 +34,27 @@
                     <Label fx:id="lblHighestBidder" text="Người giữ giá: ---" style="-fx-text-fill: #2980b9;"/>
                 </VBox>
 
-                <Label text="1. Đặt giá thủ công:" style="-fx-font-weight: bold;"/>
-                <HBox spacing="10">
-                    <TextField fx:id="txtManualBid" promptText="Nhập mức giá..." HBox.hgrow="ALWAYS"/>
-                    <Button text="BID" onAction="#handleManualBid" style="-fx-background-color: #3498db; -fx-text-fill: white; -fx-font-weight: bold;"/>
-                </HBox>
-                <Label fx:id="lblBidStatus" text="" style="-fx-text-fill: red;"/>
+                <VBox fx:id="biddingSection" spacing="10">
+                    <Label text="1. Đặt giá thủ công:" style="-fx-font-weight: bold;"/>
+                    <HBox spacing="10">
+                        <TextField fx:id="txtManualBid" promptText="Nhập mức giá..." HBox.hgrow="ALWAYS"/>
+                        <Button text="BID" onAction="#handleManualBid" style="-fx-background-color: #3498db; -fx-text-fill: white; -fx-font-weight: bold;"/>
+                    </HBox>
+                    <Label fx:id="lblBidStatus" text="" style="-fx-text-fill: red;"/>
 
-                <Separator/>
+                    <Separator/>
 
-                <Label text="2. Cài đặt Auto-Bidding:" style="-fx-font-weight: bold; -fx-text-fill: #8e44ad;"/>
-                <GridPane vgap="10" hgap="10">
-                    <Label text="Giá tối đa (Max):" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
-                    <TextField fx:id="txtMaxBid" promptText="VD: 10000000" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
-                    
-                    <Label text="Bước giá:" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
-                    <TextField fx:id="txtIncrement" promptText="VD: 500000" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
-                </GridPane>
-                <Button text="Bật Auto-Bid" onAction="#handleEnableAutoBid" style="-fx-background-color: #8e44ad; -fx-text-fill: white; -fx-font-weight: bold;"/>
-                <Label fx:id="lblAutoBidStatus" text="Trạng thái: Đang tắt" style="-fx-text-fill: #7f8c8d; -fx-font-style: italic;"/>
+                    <Label text="2. Cài đặt Auto-Bidding:" style="-fx-font-weight: bold; -fx-text-fill: #8e44ad;"/>
+                    <GridPane vgap="10" hgap="10">
+                        <Label text="Giá tối đa (Max):" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                        <TextField fx:id="txtMaxBid" promptText="VD: 10000000" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                        <Label text="Bước giá:" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                        <TextField fx:id="txtIncrement" promptText="VD: 500000" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+                    </GridPane>
+                    <Button fx:id="btnAutoBid" text="Bật Auto-Bid" onAction="#handleToggleAutoBid" style="-fx-background-color: #8e44ad; -fx-text-fill: white; -fx-font-weight: bold;"/>
+                    <Label fx:id="lblAutoBidStatus" text="Trạng thái: Đang tắt" style="-fx-text-fill: #7f8c8d; -fx-font-style: italic;"/>
+                </VBox>
             </VBox>
 
             <!-- CỘT PHẢI: BIỂU ĐỒ & LỊCH SỬ -->
