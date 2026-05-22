@@ -85,7 +85,7 @@ public class AuctionDAO {
 
     public List<Auction> getAllRunningAuctions() throws Exception {
         List<Auction> runningAuctions = new ArrayList<>();
-        String sql = "SELECT * FROM auctions WHERE status = 'RUNNING'";
+        String sql = "SELECT * FROM auctions WHERE status IN ('OPEN','RUNNING') ORDER BY id ASC";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
@@ -102,7 +102,7 @@ public class AuctionDAO {
 
     // Bổ sung thêm hàm lấy theo ID (Rất cần cho Socket Handler)
     public Auction getAuctionById(long id) throws Exception {
-        String sql = "SELECT * FROM auctions WHERE id = ?";
+        String sql = "SELECT * FROM auctions WHERE id = ? ORDER BY id ASC";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
 
@@ -125,6 +125,7 @@ public class AuctionDAO {
         // 2. Đọc dữ liệu từ Database (rs) và gắn vào đối tượng
         auction.setAuctionId(rs.getLong("id"));
         auction.setTitle(rs.getString("title"));
+        auction.setDescription(rs.getString("description"));
         auction.setType(rs.getString("type"));
         auction.setSellerId(rs.getLong("seller_id"));
         auction.setCurrentHighestPrice(rs.getDouble("current_price"));
@@ -151,7 +152,7 @@ public class AuctionDAO {
 
     public List<Auction> getAuctionsBySellerId(long sellerId) throws Exception {
         List<Auction> list = new ArrayList<>();
-        String sql = "SELECT * FROM auctions WHERE seller_id = ? ORDER BY id DESC";
+        String sql = "SELECT * FROM auctions WHERE seller_id = ? ORDER BY id ASC";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setLong(1, sellerId);

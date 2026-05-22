@@ -113,11 +113,24 @@ public class AuctionService {
         LocalDateTime now = LocalDateTime.now();
 
         for (Auction a : auctions) {
-            // Logic tự động đóng phiên nếu thời gian hiện tại đã vượt quá endTime
-            if (now.isAfter(a.getEndTime())) {
+            boolean needsUpdate = false;
+
+            // Nếu phiên đang OPEN nhưng thời gian hiện tại đã vượt qua giờ mở -> Chuyển thành RUNNING
+            if (a.getStatus() == AuctionStatus.OPEN && now.isAfter(a.getStartTime())) {
+                a.setStatus(AuctionStatus.RUNNING);
+                needsUpdate = true;
+            }
+
+            // Nếu thời gian vượt qua giờ đóng -> Đóng phiên
+            if (now.isAfter(a.getEndTime()) && (a.getStatus() == AuctionStatus.OPEN || a.getStatus() == AuctionStatus.RUNNING)) {
+                a.endAuction();
+                needsUpdate = true;
+            }
+
+            // Lưu xuống CSDL
+            if (needsUpdate) {
                 try {
-                    a.endAuction(); // Cập nhật trạng thái FINISHED/CANCELED trong RAM
-                    auctionDAO.updateAuction(a); // Đồng bộ vào MySQL
+                    auctionDAO.updateAuction(a);
                 } catch (Exception e) {
                     System.err.println("Lỗi tự động cập nhật phiên " + a.getAuctionId());
                 }

@@ -14,13 +14,14 @@ import java.util.Date;
 
 public class AuctionRoomController {
 
-    @FXML private Label lblTimeLeft, lblAntiSnipeAlert, lblItemTitle, lblCurrentPrice, lblHighestBidder, lblBidStatus, lblAutoBidStatus;
-    @FXML private TextField txtManualBid, txtMaxBid, txtIncrement;
+    @FXML private Label lblTimeLeft, lblAntiSnipeAlert, lblItemTitle, lblItemDesc, lblCurrentPrice, lblHighestBidder, lblBidStatus, lblAutoBidStatus;    @FXML private TextField txtManualBid, txtMaxBid, txtIncrement;
     @FXML private ListView<String> listBidHistory;
     @FXML private LineChart<String, Number> priceChart;
     private XYChart.Series<String, Number> priceSeries;
 
-    private int currentItemId;
+    private long currentAuctionId;
+    private com.auction.common.models.Auction currentAuction;
+    private javafx.animation.Timeline countdownTimer;
     private double currentHighestPrice = 0;
     private SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm:ss");
 
@@ -34,16 +35,80 @@ public class AuctionRoomController {
 
     // Hàm nhận dữ liệu sản phẩm từ màn hình chính truyền sang
     public void setItemData(com.auction.common.models.Auction auction) {
-        this.currentItemId = (int) auction.getItemId();
+        this.currentAuction = auction;
+        this.currentAuctionId = auction.getAuctionId();
         this.currentHighestPrice = auction.getCurrentHighestPrice();
 
-        // Lấy tên từ đối tượng auction
         lblItemTitle.setText(auction.getTitle());
+        // Hiển thị mô tả đã làm ở bước trước
+        if (lblItemDesc != null) {
+            lblItemDesc.setText(auction.getDescription() != null ? auction.getDescription() : "Không có mô tả.");
+        }
+
         updatePriceOnUI(auction.getCurrentHighestPrice(), "System");
+
+        // Kích hoạt đồng hồ đếm ngược
+        startCountdownTimer();
+    }
+
+    private void startCountdownTimer() {
+        if (countdownTimer != null) countdownTimer.stop();
+
+        countdownTimer = new javafx.animation.Timeline(new javafx.animation.KeyFrame(javafx.util.Duration.seconds(1), event -> {
+            java.time.LocalDateTime now = java.time.LocalDateTime.now();
+
+            if (currentAuction.getStatus() == com.auction.common.models.AuctionStatus.OPEN) {
+                if (now.isBefore(currentAuction.getStartTime())) {
+                    java.time.Duration duration = java.time.Duration.between(now, currentAuction.getStartTime());
+                    lblTimeLeft.setText("Mở sau: " + formatDuration(duration));
+                    lblTimeLeft.setStyle("-fx-text-fill: #e67e22; -fx-background-color: white; -fx-padding: 5 15; -fx-background-radius: 5; -fx-font-weight: bold; -fx-font-size: 16px;");
+                } else {
+                    currentAuction.setStatus(com.auction.common.models.AuctionStatus.RUNNING); // Cập nhật tạm trên UI
+                }
+            }
+
+            if (currentAuction.getStatus() == com.auction.common.models.AuctionStatus.RUNNING) {
+                if (now.isBefore(currentAuction.getEndTime())) {
+                    java.time.Duration duration = java.time.Duration.between(now, currentAuction.getEndTime());
+                    lblTimeLeft.setText(formatDuration(duration));
+                    lblTimeLeft.setStyle("-fx-text-fill: #e74c3c; -fx-background-color: white; -fx-padding: 5 15; -fx-background-radius: 5; -fx-font-weight: bold; -fx-font-size: 16px;");
+                } else {
+                    currentAuction.setStatus(com.auction.common.models.AuctionStatus.FINISHED);
+                }
+            }
+
+            if (currentAuction.getStatus() != com.auction.common.models.AuctionStatus.OPEN && currentAuction.getStatus() != com.auction.common.models.AuctionStatus.RUNNING) {
+                lblTimeLeft.setText("Đã kết thúc");
+                lblTimeLeft.setStyle("-fx-text-fill: #7f8c8d; -fx-background-color: white; -fx-padding: 5 15; -fx-background-radius: 5; -fx-font-weight: bold; -fx-font-size: 16px;");
+                countdownTimer.stop();
+            }
+        }));
+        countdownTimer.setCycleCount(javafx.animation.Animation.INDEFINITE);
+        countdownTimer.play();
+    }
+
+    private String formatDuration(java.time.Duration duration) {
+        long hours = duration.toHours();
+        long minutes = duration.toMinutesPart();
+        long seconds = duration.toSecondsPart();
+        if (hours > 0) {
+            return String.format("%02d:%02d:%02d", hours, minutes, seconds);
+        }
+        return String.format("%02d:%02d", minutes, seconds);
     }
 
     @FXML
     private void handleManualBid() {
+        // 1. Kiểm tra trạng thái phiên
+        if (currentAuction.getStatus() == com.auction.common.models.AuctionStatus.OPEN) {
+            lblBidStatus.setText("Lỗi: Phiên đấu giá chưa mở cửa!");
+            return;
+        }
+        if (currentAuction.getStatus() != com.auction.common.models.AuctionStatus.RUNNING) {
+            lblBidStatus.setText("Lỗi: Phiên đấu giá đã kết thúc!");
+            return;
+        }
+
         try {
             double newBid = Double.parseDouble(txtManualBid.getText());
             if (newBid <= currentHighestPrice) {
@@ -52,10 +117,9 @@ public class AuctionRoomController {
             }
             lblBidStatus.setText("Đang gửi lệnh đặt giá...");
 
-            // Truyền thêm currentItemId vào Socket
             new Thread(() -> {
                 try {
-                    SocketClient.getInstance().sendBidRequest(currentItemId, newBid);
+                    SocketClient.getInstance().sendBidRequest(currentAuctionId, newBid);
                     Platform.runLater(() -> {
                         lblBidStatus.setText("");
                         txtManualBid.clear();
@@ -76,21 +140,15 @@ public class AuctionRoomController {
             double maxBid = Double.parseDouble(txtMaxBid.getText());
             double increment = Double.parseDouble(txtIncrement.getText());
 
-            // Truyền thêm currentItemId vào Socket
-            new Thread(() -> {
-                try {
-                    SocketClient.getInstance().sendAutoBidConfig(currentItemId, maxBid, increment);
-                    Platform.runLater(() -> {
-                        lblAutoBidStatus.setText("Trạng thái: Đã BẬT (Max: " + String.format("%,.0f", maxBid) + ")");
-                        lblAutoBidStatus.setStyle("-fx-text-fill: green; -fx-font-weight: bold;");
-                    });
-                } catch (Exception e) {
-                    Platform.runLater(() -> lblAutoBidStatus.setText("Lỗi: Không thể gửi cấu hình!"));
-                }
-            }).start();
+            // ĐẢM BẢO GỬI ID ĐÚNG:
+            SocketClient.getInstance().sendAutoBidConfig(currentAuctionId, maxBid, increment);
+
+            lblAutoBidStatus.setText("Trạng thái: Đang bật");
+            lblAutoBidStatus.setStyle("-fx-text-fill: green;");
+        } catch (NumberFormatException e) {
+            lblAutoBidStatus.setText("Lỗi: Kiểm tra lại số tiền!");
         } catch (Exception e) {
-            lblAutoBidStatus.setText("Lỗi cấu hình số tiền!");
-            lblAutoBidStatus.setStyle("-fx-text-fill: red;");
+            throw new RuntimeException(e);
         }
     }
 
@@ -99,6 +157,10 @@ public class AuctionRoomController {
             updatePriceOnUI(newPrice, bidderName);
             triggerAntiSnipingUI();
         });
+    }
+
+    public long getCurrentAuctionId() {
+        return currentAuctionId;
     }
 
     private void updatePriceOnUI(double newPrice, String bidderName) {

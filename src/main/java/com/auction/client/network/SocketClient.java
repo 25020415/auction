@@ -117,18 +117,12 @@ public class SocketClient {
         out.writeObject(newUser);
         out.flush();
     }
-
-    public void sendBidRequest(int itemId, double bidAmount) throws Exception {
+    public void sendBidRequest(long auctionId, double bidAmount) throws Exception {
         connect();
-        out.writeObject("PLACE_BID");
-        out.writeInt(itemId);
-        out.writeDouble(bidAmount);
+        out.writeObject("BID");
+        out.writeObject(auctionId); // Gửi dạng Object để Server dùng readObject()
+        out.writeObject(bidAmount);
         out.flush();
-
-        String response = (String) in.readObject();
-        if (!response.equals("BID_SUCCESS")) {
-            throw new Exception(response);
-        }
     }
 
     public void sendCreateAuctionRequest(Item item, double startPrice, java.time.LocalDateTime startTime, java.time.LocalDateTime endTime) throws Exception {
@@ -159,10 +153,10 @@ public class SocketClient {
         logger.info("[SocketClient] Đã gửi item test lên Server!");
     }
 
-    public void sendAutoBidConfig(int itemId, double maxBid, double increment) throws Exception {
+    public void sendAutoBidConfig(long auctionId, double maxBid, double increment) throws Exception {
         connect();
         out.writeObject("SETUP_AUTO_BID");
-        out.writeInt(itemId);
+        out.writeLong(auctionId);
         out.writeDouble(maxBid);
         out.writeDouble(increment);
         out.flush();
@@ -188,7 +182,6 @@ public class SocketClient {
         out.writeInt(itemId);
         out.flush();
     }
-
     public void getSellerAuctions() throws Exception {
         connect();
         out.writeObject("GET_SELLER_AUCTIONS");

@@ -11,9 +11,10 @@ import javafx.stage.Stage;
 
 import java.util.List;
 
-public class MainDashboardController {
+public class MainDashboardController implements com.auction.client.network.AuctionEventListener {
 
     public static MainDashboardController instance;
+    private AuctionRoomController activeRoomController;
 
     @FXML private Label lblWelcome;
     @FXML private TableView<Auction> tableItems;
@@ -23,6 +24,7 @@ public class MainDashboardController {
     @FXML private TableColumn<Auction, String> colType;
     @FXML private TableColumn<Auction, Double> colPrice;
     @FXML private TableColumn<Auction, String> colTime;
+    @FXML private TableColumn<Auction, String> colStatus;
     @FXML private ComboBox<String> cbFilter;
 
     private User currentUser;
@@ -30,6 +32,8 @@ public class MainDashboardController {
     @FXML
     public void initialize() {
         instance = this;
+
+        tableItems.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
 
         if (colId != null) colId.setCellValueFactory(new javafx.scene.control.cell.PropertyValueFactory<>("auctionId"));
         if (colTitle != null) colTitle.setCellValueFactory(new javafx.scene.control.cell.PropertyValueFactory<>("title"));
@@ -45,7 +49,14 @@ public class MainDashboardController {
             });
         }
 
-        // LOGIC HIỂN THỊ THỜI GIAN ĐỘNG (DYNAMIC) CỦA BẠN: RẤT CHUẨN
+        if (colStatus != null) {
+            colStatus.setCellValueFactory(cellData -> {
+                Auction auction = cellData.getValue();
+                return new javafx.beans.property.SimpleStringProperty(auction.getStatus() != null ? auction.getStatus().name() : "");
+            });
+        }
+
+        // LOGIC HIỂN THỊ THỜI GIAN ĐỘNG
         if (colTime != null) {
             colTime.setCellValueFactory(cellData -> {
                 Auction auction = cellData.getValue();
@@ -54,12 +65,17 @@ public class MainDashboardController {
                 java.time.format.DateTimeFormatter formatter = java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM");
 
                 if (auction.getStatus() == AuctionStatus.OPEN) {
-                    return new javafx.beans.property.SimpleStringProperty("Mở: " +
+                    // Nếu đang chờ mở -> Hiện thời gian bắt đầu
+                    return new javafx.beans.property.SimpleStringProperty("Mở lúc " +
                             (auction.getStartTime() != null ? auction.getStartTime().format(formatter) : ""));
+
                 } else if (auction.getStatus() == AuctionStatus.RUNNING) {
-                    return new javafx.beans.property.SimpleStringProperty("Đóng: " +
+                    // Nếu đang chạy -> Hiện thời gian đóng
+                    return new javafx.beans.property.SimpleStringProperty("Đóng lúc " +
                             (auction.getEndTime() != null ? auction.getEndTime().format(formatter) : ""));
+
                 } else {
+                    // Tất cả các trạng thái còn lại (FINISHED, CANCELED, PAID) của cả 2 Role -> Đã kết thúc
                     return new javafx.beans.property.SimpleStringProperty("Đã kết thúc");
                 }
             });
@@ -87,6 +103,7 @@ public class MainDashboardController {
     public void setupUserData(User loggedInUser) {
         this.currentUser = loggedInUser;
         lblWelcome.setText("Xin chào, " + currentUser.getUserName() + "!");
+        com.auction.client.network.SocketClient.getInstance().setEventListener(this);
 
         String role = String.valueOf(currentUser.getRole());
 
@@ -117,11 +134,17 @@ public class MainDashboardController {
             AuctionRoomController controller = loader.getController();
             controller.setItemData(selectedAuction);
 
+            // Lưu lại tham chiếu của phòng đang mở
+            this.activeRoomController = controller;
+
             Stage stage = new Stage();
             stage.setTitle("Phòng Đấu Giá Trực Tiếp - " + selectedAuction.getTitle());
             stage.setScene(new Scene(root));
             stage.initModality(Modality.APPLICATION_MODAL);
             stage.showAndWait();
+
+            // Xóa tham chiếu khi người dùng đóng phòng
+            this.activeRoomController = null;
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -177,6 +200,40 @@ public class MainDashboardController {
             }
         });
     }
+
+    // ================= CÁC HÀM XỬ LÝ SỰ KIỆN REAL-TIME LẮNG NGHE TỪ SERVER =================
+
+    @Override
+    public void onPriceUpdated(long auctionId, double newPrice, String bidderName) {
+        // 1. Cập nhật trực tiếp số tiền ngoài bảng danh sách trang chủ
+        for (Auction a : tableItems.getItems()) {
+            if (a.getAuctionId() == auctionId) {
+                a.setCurrentHighestPrice(newPrice);
+                tableItems.refresh();
+                break;
+            }
+        }
+
+        // 2. Nếu người dùng đang mở đúng phòng đấu giá đó, ra lệnh cho phòng cập nhật Biểu đồ & Label
+        if (activeRoomController != null && activeRoomController.getCurrentAuctionId() == auctionId) {
+            activeRoomController.triggerRealtimeUpdate(newPrice, bidderName);
+        }
+    }
+
+    @Override
+    public void onAuctionListReceived(List<Auction> auctions) {
+        updateTableData(auctions);
+    }
+
+    @Override
+    public void onLoginResponse(boolean success, Object data) {}
+
+    @Override
+    public void onRegisterResponse(boolean success, String message) {}
+
+    @Override
+    public void onBidResponse(boolean success, String message) {}
+
     // Hàm hiển thị Popup Thanh toán (Mock Checkout)
     private void showPaymentDialog(Auction auction) {
         javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.CONFIRMATION);

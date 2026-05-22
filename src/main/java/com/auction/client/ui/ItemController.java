@@ -53,6 +53,12 @@ public class ItemController {
             DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
             LocalDateTime startTime = LocalDateTime.parse(txtStartTime.getText(), formatter);
 
+            if (startTime.isBefore(LocalDateTime.now())) {
+                lblStatus.setText("Lỗi: Thời gian bắt đầu phải sau thời gian hiện tại!");
+                lblStatus.setTextFill(Color.RED);
+                return;
+            }
+
             long durationMinutes = Long.parseLong(txtDuration.getText());
             LocalDateTime endTime = startTime.plusMinutes(durationMinutes);
 

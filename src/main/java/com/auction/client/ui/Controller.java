@@ -216,8 +216,8 @@ public class Controller implements AuctionEventListener {
     }
 
     @Override
-    public void onPriceUpdated(long auctionId, double newPrice) {
-        System.out.println("Sản phẩm " + auctionId + " có giá mới: " + newPrice);
+    public void onPriceUpdated(long auctionId, double newPrice, String bidderName) {
+        System.out.println("Sản phẩm " + auctionId + " có giá mới: " + newPrice + " đặt bởi: " + bidderName);
     }
 
     @Override

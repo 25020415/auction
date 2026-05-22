@@ -114,10 +114,15 @@ public class ClientListener implements Runnable {
             case "UPDATE_PRICE":
                 long auctionId = Long.parseLong(parts[1]);
                 double newPrice = Double.parseDouble(parts[2]);
-                Platform.runLater(() -> listener.onPriceUpdated(auctionId, newPrice));
+                // Lấy thêm tên người đặt giá (parts[3]), nếu không có thì để mặc định là System
+                String bidderName = parts.length > 3 ? parts[3] : "System";
+                Platform.runLater(() -> listener.onPriceUpdated(auctionId, newPrice, bidderName));
                 break;
 
             case "BID_SUCCESS":
+                try {
+                    in.readObject();
+                } catch (Exception e) {}
                 Platform.runLater(() -> listener.onBidResponse(true, "Đặt giá thành công!"));
                 break;
 
