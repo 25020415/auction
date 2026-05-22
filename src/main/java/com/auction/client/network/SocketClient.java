@@ -189,6 +189,26 @@ public class SocketClient {
         out.flush();
     }
 
+    public void getSellerAuctions() throws Exception {
+        connect();
+        out.writeObject("GET_SELLER_AUCTIONS");
+        out.flush();
+    }
+
+    public void getWonAuctions() throws Exception {
+        connect();
+        out.writeObject("GET_WON_AUCTIONS");
+        out.flush();
+    }
+
+    public void updateAuctionStatus(long auctionId, String newStatus) throws Exception {
+        connect();
+        out.writeObject("UPDATE_AUCTION_STATUS");
+        out.writeObject(auctionId);
+        out.writeObject(newStatus);
+        out.flush();
+    }
+
     public void sendLogoutRequest() throws IOException {
         if (socket != null && !socket.isClosed()) {
             out.writeObject("LOGOUT");

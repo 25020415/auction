@@ -155,6 +155,33 @@ public class ClientHandler implements Runnable {
                         }
                         break;
 
+                    case "GET_SELLER_AUCTIONS":
+                        synchronized (out) {
+                            out.writeObject(auctionService.getAuctionsBySeller(authService.getCurrentUser().getId()));
+                            out.reset();
+                            out.flush();
+                        }
+                        break;
+
+                    case "GET_WON_AUCTIONS":
+                        synchronized (out) {
+                            out.writeObject(auctionService.getWonAuctions(authService.getCurrentUser().getId()));
+                            out.reset();
+                            out.flush();
+                        }
+                        break;
+
+                    case "UPDATE_AUCTION_STATUS":
+                        long aucId = (long) in.readObject();
+                        String newStatus = (String) in.readObject();
+                        try {
+                            auctionService.updateAuctionStatusOnly(aucId, newStatus);
+                            out.writeObject("UPDATE_STATUS_SUCCESS");
+                        } catch (Exception e) {
+                            out.writeObject("UPDATE_STATUS_FAILED|" + e.getMessage());
+                        }
+                        break;
+
                 }
                 out.flush();
                 }

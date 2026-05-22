@@ -126,6 +126,18 @@ public class AuctionService {
         return auctions;
     }
 
+    public List<Auction> getAuctionsBySeller(long sellerId) throws Exception {
+        return auctionDAO.getAuctionsBySellerId(sellerId);
+    }
+
+    public List<Auction> getWonAuctions(long bidderId) throws Exception {
+        return auctionDAO.getWonAuctionsByBidderId(bidderId);
+    }
+
+    public void updateAuctionStatusOnly(long auctionId, String newStatus) throws Exception {
+        auctionDAO.updateAuctionStatusOnly(auctionId, newStatus);
+    }
+
     /**
      * Lấy lịch sử các lượt thầu
      */

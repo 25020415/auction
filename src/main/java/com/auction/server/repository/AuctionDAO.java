@@ -148,4 +148,51 @@ public class AuctionDAO {
 
         return auction;
     }
+
+    public List<Auction> getAuctionsBySellerId(long sellerId) throws Exception {
+        List<Auction> list = new ArrayList<>();
+        String sql = "SELECT * FROM auctions WHERE seller_id = ? ORDER BY id DESC";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, sellerId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(mapResultSetToAuction(rs));
+                }
+            }
+        }
+        return list;
+    }
+
+    public List<Auction> getWonAuctionsByBidderId(long bidderId) throws Exception {
+        List<Auction> list = new ArrayList<>();
+        // Tìm các phiên FINISHED mà chính bidder_id này đang nắm giữ mức giá hiện tại cao nhất
+        String sql = "SELECT a.* FROM auctions a " +
+                "JOIN bids b ON a.id = b.auction_id " +
+                "WHERE a.status = 'FINISHED' AND b.bidder_id = ? AND b.amount = a.current_price";
+
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, bidderId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(mapResultSetToAuction(rs));
+                }
+            }
+        }
+        return list;
+    }
+
+    public void updateAuctionStatusOnly(long auctionId, String status) throws Exception {
+        String sql = "UPDATE auctions SET status = ? WHERE id = ?";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, status);
+            ps.setLong(2, auctionId);
+            ps.executeUpdate();
+            System.out.println("[MySQL] Đã cập nhật trạng thái phiên " + auctionId + " thành: " + status);
+        } catch (SQLException e) {
+            throw new Exception("Lỗi cập nhật trạng thái DB: " + e.getMessage());
+        }
+    }
 }

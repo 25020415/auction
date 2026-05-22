@@ -5,10 +5,7 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.control.Button;
-import javafx.scene.control.Label;
-import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableView;
+import javafx.scene.control.*;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
@@ -26,6 +23,7 @@ public class MainDashboardController {
     @FXML private TableColumn<Auction, String> colType;
     @FXML private TableColumn<Auction, Double> colPrice;
     @FXML private TableColumn<Auction, String> colTime;
+    @FXML private ComboBox<String> cbFilter;
 
     private User currentUser;
 
@@ -72,7 +70,14 @@ public class MainDashboardController {
                 if (event.getClickCount() == 2) {
                     Auction selectedAuction = tableItems.getSelectionModel().getSelectedItem();
                     if (selectedAuction != null) {
-                        openAuctionRoom(selectedAuction);
+                        // Nếu là Bidder và phiên đã FINISHED -> Mở Popup Thanh toán
+                        if (selectedAuction.getStatus() == AuctionStatus.FINISHED
+                                && "BIDDER".equalsIgnoreCase(String.valueOf(currentUser.getRole()))) {
+                            showPaymentDialog(selectedAuction);
+                        } else {
+                            // Nếu đang OPEN/RUNNING -> Vào phòng đấu giá bình thường
+                            openAuctionRoom(selectedAuction);
+                        }
                     }
                 }
             });
@@ -84,15 +89,24 @@ public class MainDashboardController {
         lblWelcome.setText("Xin chào, " + currentUser.getUserName() + "!");
 
         String role = String.valueOf(currentUser.getRole());
-        if (role == null || "BIDDER".equalsIgnoreCase(role) || "ADMIN".equalsIgnoreCase(role)) {
-            btnAddItem.setVisible(false);
-            btnAddItem.setManaged(false);
-        } else if ("SELLER".equalsIgnoreCase(role)) {
+
+        if ("SELLER".equalsIgnoreCase(role)) {
             btnAddItem.setVisible(true);
             btnAddItem.setManaged(true);
+            cbFilter.setVisible(false); // Seller thì không cần lọc, hiện tất cả đồ của họ
+            cbFilter.setManaged(false);
+        } else if ("BIDDER".equalsIgnoreCase(role)) {
+            btnAddItem.setVisible(false);
+            btnAddItem.setManaged(false);
+
+            cbFilter.setVisible(true);
+            cbFilter.setManaged(true);
+            // Bidder có 2 lựa chọn xem
+            cbFilter.getItems().addAll("Đang diễn ra", "Sản phẩm đã trúng thầu");
+            cbFilter.setValue("Đang diễn ra");
+            cbFilter.setOnAction(e -> handleRefresh()); // Đổi filter thì tự động load lại bảng
         }
 
-        // Tự động tải dữ liệu lần đầu tiên ngay khi đăng nhập vào Dashboard thành công
         handleRefresh();
     }
 
@@ -134,7 +148,16 @@ public class MainDashboardController {
         System.out.println("Đang tải lại danh sách sản phẩm...");
         new Thread(() -> {
             try {
-                com.auction.client.network.SocketClient.getInstance().getAllRunningAuctions();
+                String role = String.valueOf(currentUser.getRole());
+                if ("SELLER".equalsIgnoreCase(role)) {
+                    com.auction.client.network.SocketClient.getInstance().getSellerAuctions();
+                } else {
+                    if ("Sản phẩm đã trúng thầu".equals(cbFilter.getValue())) {
+                        com.auction.client.network.SocketClient.getInstance().getWonAuctions();
+                    } else {
+                        com.auction.client.network.SocketClient.getInstance().getAllRunningAuctions();
+                    }
+                }
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -154,7 +177,29 @@ public class MainDashboardController {
             }
         });
     }
+    // Hàm hiển thị Popup Thanh toán (Mock Checkout)
+    private void showPaymentDialog(Auction auction) {
+        javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.CONFIRMATION);
+        alert.setTitle("Thanh toán sản phẩm");
+        alert.setHeaderText("Bạn đã trúng thầu: " + auction.getTitle());
+        alert.setContentText("Giá trúng thầu: " + auction.getCurrentHighestPrice() + " VND\n\nBạn có muốn tiến hành thanh toán không?");
 
+        javafx.scene.control.ButtonType btnPay = new javafx.scene.control.ButtonType("Thanh toán", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
+        javafx.scene.control.ButtonType btnCancel = new javafx.scene.control.ButtonType("Hủy đơn", javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE);
+        alert.getButtonTypes().setAll(btnPay, btnCancel);
+
+        alert.showAndWait().ifPresent(type -> {
+            try {
+                if (type == btnPay) {
+                    com.auction.client.network.SocketClient.getInstance().updateAuctionStatus(auction.getAuctionId(), "PAID");
+                } else if (type == btnCancel) {
+                    com.auction.client.network.SocketClient.getInstance().updateAuctionStatus(auction.getAuctionId(), "CANCELED");
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        });
+    }
     @FXML
     private void handleLogout() {
         try {

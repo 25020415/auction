@@ -125,6 +125,29 @@ public class ClientListener implements Runnable {
                 Platform.runLater(() -> listener.onBidResponse(false, parts.length > 1 ? parts[1] : "Unknown"));
                 break;
 
+            case "UPDATE_STATUS_SUCCESS":
+                Platform.runLater(() -> {
+                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION);
+                    alert.setTitle("Thành công");
+                    alert.setHeaderText(null);
+                    alert.setContentText("Cập nhật trạng thái thành công!");
+                    alert.showAndWait();
+                    // Load lại bảng
+                    if (MainDashboardController.instance != null) {
+                        MainDashboardController.instance.handleRefresh();
+                    }
+                });
+                break;
+            case "UPDATE_STATUS_FAILED":
+                Platform.runLater(() -> {
+                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
+                    alert.setTitle("Lỗi");
+                    alert.setHeaderText(null);
+                    alert.setContentText("Không thể cập nhật trạng thái!");
+                    alert.show();
+                });
+                break;
+
             default:
                 System.out.println("[ClientListener] Thông điệp chưa phân loại: " + msg);
                 break;
