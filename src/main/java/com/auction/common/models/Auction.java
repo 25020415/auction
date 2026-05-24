@@ -88,6 +88,23 @@ public class Auction implements Serializable {
         if (bidAmount <= this.currentHighestPrice) {
             throw new InvalidBidException("Giá phải cao hơn giá hiện tại:" + currentHighestPrice);
         }
+        // Logic Anti-sniping: Nếu có người đặt giá trong 30 giây cuối, cộng thêm 60 giây
+        long secondsLeft = java.time.Duration.between(LocalDateTime.now(), this.endTime).getSeconds();
+        if (secondsLeft <= 30 && secondsLeft > 0) {
+            this.endTime = this.endTime.plusSeconds(60);
+            
+            // Hủy bộ đếm ngược cũ
+            if (scheduler != null && !scheduler.isShutdown()) {
+                scheduler.shutdownNow();
+            }
+            
+            // Khởi động lại bộ đếm ngược mới
+            this.scheduler = Executors.newSingleThreadScheduledExecutor();
+            long newDelay = java.time.Duration.between(LocalDateTime.now(), this.endTime).getSeconds();
+            scheduler.schedule(this::endAuction, newDelay, TimeUnit.SECONDS);
+            
+            System.out.println("Kích hoạt Anti-sniping! Phiên " + auctionId + " được gia hạn thêm 60 giây.");
+        }
 
         // 3. Cập nhật người dẫn đầu
         this.currentHighestPrice = bidAmount;

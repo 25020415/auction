@@ -4,8 +4,6 @@ module com.auction.auction {
     requires javafx.fxml;
     requires javafx.graphics; // Cần thiết để chạy Application
     requires java.sql;
-    requires mysql.connector.j;
-    requires javafx.graphics;
     requires mysql.connector.j; // Đảm bảo JDBC có thể kết nối MySQL
 
     // --- Mở quyền Reflection cho JavaFX (FXML và Property) ---

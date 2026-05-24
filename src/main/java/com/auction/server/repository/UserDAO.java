@@ -5,6 +5,7 @@ import com.auction.common.models.*;
 import java.sql.*;
 import java.io.*;
 import com.auction.common.models.UserFactory;
+import com.auction.server.database.DBConnection;
 
 public class UserDAO{
     private static class Holder {

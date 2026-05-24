@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.sql.*;
+import com.auction.server.database.DBConnection;
 
 public class AuctionDAO {
     private static class Holder {

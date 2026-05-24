@@ -28,7 +28,7 @@ public class AuctionService {
     /**
      * Xử lý logic đặt giá của người dùng
      */
-    public synchronized void handlePlaceBid(User user, long auctionId, double amount) throws Exception {
+    public void handlePlaceBid(User user, long auctionId, double amount) throws Exception {
         if (user == null) {
             throw new IllegalArgumentException("Hãy đăng nhập để đấu giá!");
         }

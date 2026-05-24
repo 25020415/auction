@@ -6,7 +6,7 @@ import java.sql.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-
+import com.auction.server.database.DBConnection;
 public class BidDAO{
     private static class Holder {
         private static final BidDAO INSTANCE = new BidDAO();
