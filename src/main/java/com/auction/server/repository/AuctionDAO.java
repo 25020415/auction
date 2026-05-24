@@ -2,7 +2,6 @@ package com.auction.server.repository;
 
 import com.auction.common.models.*;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.sql.*;
@@ -20,16 +19,20 @@ public class AuctionDAO {
     }
 
     public void createAuction(Auction auction, Item item) throws Exception{
-        String sql="INSERT INTO auctions(title,description,start_price,current_price,seller_id,end_time,status) VALUES (?,?,?,?,?,?,?)";
+        // 1. Thêm 'start_time' vào chuỗi SQL và tăng số lượng dấu '?' lên 8
+        String sql="INSERT INTO auctions(title,type,description,start_price,current_price,seller_id,start_time,end_time,status) VALUES (?,?,?,?,?,?,?,?,?)";
+
         try (Connection conn=DBConnection.getConnection();
-        PreparedStatement ps=conn.prepareStatement(sql,Statement.RETURN_GENERATED_KEYS)){
+             PreparedStatement ps=conn.prepareStatement(sql,Statement.RETURN_GENERATED_KEYS)){
             ps.setString(1,item.getTitle());
-            ps.setString(2,item.getDescription());
-            ps.setDouble(3,item.getStartPrice());
-            ps.setDouble(4,auction.getCurrentHighestPrice());
-            ps.setLong(5,auction.getSellerId());
-            ps.setTimestamp(6,Timestamp.valueOf(auction.getEndTime()));
-            ps.setObject(7,auction.getStatus().name());
+            ps.setString(2, item.getClass().getSimpleName());
+            ps.setString(3,item.getDescription());
+            ps.setDouble(4,item.getStartPrice());
+            ps.setDouble(5,auction.getCurrentHighestPrice());
+            ps.setLong(6,auction.getSellerId());
+            ps.setTimestamp(7, Timestamp.valueOf(auction.getStartTime()));
+            ps.setTimestamp(8, Timestamp.valueOf(auction.getEndTime()));
+            ps.setString(9, auction.getStatus().name());
 
             int query=ps.executeUpdate();
             if (query==0){
@@ -42,7 +45,7 @@ public class AuctionDAO {
             }
             System.out.println("[MySQL] Đã tạo phiên ID:" + auction.getAuctionId());
         }catch (SQLException e){
-            throw new Exception("lỗi kết nối!");
+            throw new Exception("Lỗi CSDL khi tạo đấu giá: " + e.getMessage());
         }
     }
 
@@ -83,7 +86,7 @@ public class AuctionDAO {
 
     public List<Auction> getAllRunningAuctions() throws Exception {
         List<Auction> runningAuctions = new ArrayList<>();
-        String sql = "SELECT * FROM auctions WHERE status = 'RUNNING'";
+        String sql = "SELECT * FROM auctions WHERE status IN ('OPEN','RUNNING') ORDER BY id ASC";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
@@ -100,7 +103,7 @@ public class AuctionDAO {
 
     // Bổ sung thêm hàm lấy theo ID (Rất cần cho Socket Handler)
     public Auction getAuctionById(long id) throws Exception {
-        String sql = "SELECT * FROM auctions WHERE id = ?";
+        String sql = "SELECT * FROM auctions WHERE id = ? ORDER BY id ASC";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
 
@@ -117,25 +120,82 @@ public class AuctionDAO {
     }
 
     private Auction mapResultSetToAuction(ResultSet rs) throws SQLException {
-        Auction auction =new Auction();
+        // 1. Tạo một đối tượng Auction trống
+        Auction auction = new Auction();
+
+        // 2. Đọc dữ liệu từ Database (rs) và gắn vào đối tượng
         auction.setAuctionId(rs.getLong("id"));
+        auction.setTitle(rs.getString("title"));
+        auction.setDescription(rs.getString("description"));
+        auction.setType(rs.getString("type"));
         auction.setSellerId(rs.getLong("seller_id"));
+        auction.setCurrentHighestPrice(rs.getDouble("current_price"));
+        auction.setStartPrice(rs.getDouble("start_price"));
+
         // 3. Chuyển đổi String từ DB ngược về Enum AuctionStatus
-        // Ví dụ: "RUNNING" trong DB sẽ trở thành AuctionStatus.RUNNING trong Java
         String statusStr = rs.getString("status");
         if (statusStr != null) {
             auction.setStatus(AuctionStatus.valueOf(statusStr));
         }
 
-        // 4. Lấy giá hiện tại
-        auction.setCurrentHighestPrice(rs.getDouble("current_price"));
+        // 4. Chuyển đổi từ java.sql.Timestamp (DB) sang java.time.LocalDateTime (Java)
+        Timestamp startTimestamp = rs.getTimestamp("start_time");
+        if (startTimestamp != null) {
+            auction.setStartTime(startTimestamp.toLocalDateTime());
+        }
 
-        // 5. Chuyển đổi từ java.sql.Timestamp (DB) sang java.util.Date (Java)
-        Timestamp timestamp = rs.getTimestamp("end_time");
-        if (timestamp != null) {
-            auction.setEndTime(timestamp.toLocalDateTime());
+        Timestamp endTimestamp = rs.getTimestamp("end_time");
+        if (endTimestamp != null) {
+            auction.setEndTime(endTimestamp.toLocalDateTime());
         }
 
         return auction;
+    }
+
+    public List<Auction> getAuctionsBySellerId(long sellerId) throws Exception {
+        List<Auction> list = new ArrayList<>();
+        String sql = "SELECT * FROM auctions WHERE seller_id = ? ORDER BY id ASC";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, sellerId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(mapResultSetToAuction(rs));
+                }
+            }
+        }
+        return list;
+    }
+
+    public List<Auction> getWonAuctionsByBidderId(long bidderId) throws Exception {
+        List<Auction> list = new ArrayList<>();
+        // Tìm các phiên FINISHED mà chính bidder_id này đang nắm giữ mức giá hiện tại cao nhất
+        String sql = "SELECT a.* FROM auctions a " +
+                "JOIN bids b ON a.id = b.auction_id " +
+                "WHERE a.status = 'FINISHED' AND b.bidder_id = ? AND b.amount = a.current_price";
+
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, bidderId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(mapResultSetToAuction(rs));
+                }
+            }
+        }
+        return list;
+    }
+
+    public void updateAuctionStatusOnly(long auctionId, String status) throws Exception {
+        String sql = "UPDATE auctions SET status = ? WHERE id = ?";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, status);
+            ps.setLong(2, auctionId);
+            ps.executeUpdate();
+            System.out.println("[MySQL] Đã cập nhật trạng thái phiên " + auctionId + " thành: " + status);
+        } catch (SQLException e) {
+            throw new Exception("Lỗi cập nhật trạng thái DB: " + e.getMessage());
+        }
     }
 }

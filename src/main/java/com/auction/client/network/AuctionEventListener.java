@@ -15,8 +15,10 @@ public interface AuctionEventListener {
     void onAuctionListReceived(List<Auction> auctions);
 
     // Sự kiện khi có ai đó đặt giá mới (Broadcast từ server)
-    void onPriceUpdated(long auctionId, double newPrice);
+    void onPriceUpdated(long auctionId, double newPrice, String bidderName);
 
     void onBidResponse(boolean success, String message);
+
+    void onBidHistoryReceived(List<com.auction.common.models.BidTransaction> history);
 }
 

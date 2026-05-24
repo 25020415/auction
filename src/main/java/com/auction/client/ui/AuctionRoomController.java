@@ -11,18 +11,23 @@ import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import javafx.scene.control.Button;
 
 public class AuctionRoomController {
 
-    @FXML private Label lblTimeLeft, lblAntiSnipeAlert, lblItemTitle, lblCurrentPrice, lblHighestBidder, lblBidStatus, lblAutoBidStatus;
-    @FXML private TextField txtManualBid, txtMaxBid, txtIncrement;
+    @FXML private Label lblTimeLeft, lblAntiSnipeAlert, lblItemTitle, lblItemDesc, lblCurrentPrice, lblHighestBidder, lblBidStatus, lblAutoBidStatus;    @FXML private TextField txtManualBid, txtMaxBid, txtIncrement;
     @FXML private ListView<String> listBidHistory;
     @FXML private LineChart<String, Number> priceChart;
+    @FXML private Button btnAutoBid;
+    @FXML private javafx.scene.layout.VBox biddingSection;
     private XYChart.Series<String, Number> priceSeries;
 
-    private int currentItemId;
+    private long currentAuctionId;
+    private com.auction.common.models.Auction currentAuction;
+    private javafx.animation.Timeline countdownTimer;
     private double currentHighestPrice = 0;
     private SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm:ss");
+    private boolean isAutoBidEnabled = false;
 
     @FXML
     public void initialize() {
@@ -33,16 +38,164 @@ public class AuctionRoomController {
     }
 
     // Hàm nhận dữ liệu sản phẩm từ màn hình chính truyền sang
-    public void setItemData(Item item) {
-        this.currentItemId = (int) item.getItemId();
-        this.currentHighestPrice = item.getCurrentPrice();
+    // Thêm tham số userRole
+    public void setItemData(com.auction.common.models.Auction auction, String userRole) {
+        this.currentAuction = auction;
+        this.currentAuctionId = auction.getAuctionId();
+        this.currentHighestPrice = auction.getCurrentHighestPrice();
 
-        lblItemTitle.setText(item.getTitle());
-        updatePriceOnUI(item.getCurrentPrice(), "System");
+        lblItemTitle.setText(auction.getTitle());
+        if (lblItemDesc != null) {
+            lblItemDesc.setText(auction.getDescription() != null ? auction.getDescription() : "Không có mô tả.");
+        }
+
+        // 1. SỬA LỖI HIỂN THỊ CHỮ "SYSTEM" VÀ LỊCH SỬ BAN ĐẦU
+        String leaderName = "Chưa có người đặt";
+        if (auction.getWinningBid() != null) {
+            leaderName = "Bidder ID: " + auction.getWinningBid().getBidderId();
+        }
+
+        // Tự set tay dữ liệu ban đầu cho giao diện:
+        this.currentHighestPrice = auction.getCurrentHighestPrice();
+        lblCurrentPrice.setText(String.format("%,.0f VND", currentHighestPrice));
+        lblHighestBidder.setText("Bởi: " + leaderName);
+
+        String currentTime = timeFormat.format(new Date());
+
+        try {
+            com.auction.client.network.SocketClient.getInstance().requestBidHistory(currentAuctionId);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        if (auction.getWinningBid() == null) {
+            listBidHistory.getItems().add("[" + currentTime + "] Giá khởi điểm: " + String.format("%,.0f VND", currentHighestPrice));
+        } else {
+            listBidHistory.getItems().add("[" + currentTime + "] Giá cao nhất đầu phiên: " + String.format("%,.0f VND", currentHighestPrice) + " (Bởi: " + leaderName + ")");
+        }
+
+        // 2. ẨN TÍNH NĂNG ĐẶT GIÁ NẾU LÀ SELLER
+        if ("SELLER".equalsIgnoreCase(userRole) && biddingSection != null) {
+            biddingSection.setVisible(false);
+            biddingSection.setManaged(false); // Cắt bỏ hoàn toàn khoảng trống của VBox
+        }
+
+        // Kích hoạt đồng hồ đếm ngược
+        startCountdownTimer();
+    }
+
+    private void startCountdownTimer() {
+        if (countdownTimer != null) countdownTimer.stop();
+
+        // 1. CHỦ ĐỘNG GỌI NGAY LẬP TỨC
+        updateTimerUI();
+
+        // 2. Bắt đầu vòng lặp đếm ngược mỗi 1 giây cho các lần tiếp theo
+        countdownTimer = new javafx.animation.Timeline(new javafx.animation.KeyFrame(javafx.util.Duration.seconds(1), event -> {
+            updateTimerUI();
+        }));
+        countdownTimer.setCycleCount(javafx.animation.Animation.INDEFINITE);
+        countdownTimer.play();
+    }
+
+    // Hàm phụ trợ chứa logic cập nhật thời gian
+    private void updateTimerUI() {
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+
+        if (currentAuction.getStatus() == com.auction.common.models.AuctionStatus.OPEN) {
+            if (now.isBefore(currentAuction.getStartTime())) {
+                java.time.Duration duration = java.time.Duration.between(now, currentAuction.getStartTime());
+                lblTimeLeft.setText("Mở sau: " + formatDuration(duration));
+                lblTimeLeft.setStyle("-fx-text-fill: #e67e22; -fx-background-color: white; -fx-padding: 5 15; -fx-background-radius: 5; -fx-font-weight: bold; -fx-font-size: 16px;");
+            } else {
+                currentAuction.setStatus(com.auction.common.models.AuctionStatus.RUNNING);
+            }
+        }
+
+        if (currentAuction.getStatus() == com.auction.common.models.AuctionStatus.RUNNING) {
+            if (now.isBefore(currentAuction.getEndTime())) {
+                java.time.Duration duration = java.time.Duration.between(now, currentAuction.getEndTime());
+                lblTimeLeft.setText(formatDuration(duration));
+                lblTimeLeft.setStyle("-fx-text-fill: #e74c3c; -fx-background-color: white; -fx-padding: 5 15; -fx-background-radius: 5; -fx-font-weight: bold; -fx-font-size: 16px;");
+            } else {
+                currentAuction.setStatus(com.auction.common.models.AuctionStatus.FINISHED);
+            }
+        }
+
+        if (currentAuction.getStatus() != com.auction.common.models.AuctionStatus.OPEN && currentAuction.getStatus() != com.auction.common.models.AuctionStatus.RUNNING) {
+            lblTimeLeft.setText("Đã kết thúc");
+            lblTimeLeft.setStyle("-fx-text-fill: #7f8c8d; -fx-background-color: white; -fx-padding: 5 15; -fx-background-radius: 5; -fx-font-weight: bold; -fx-font-size: 16px;");
+            if (countdownTimer != null) countdownTimer.stop();
+        }
+    }
+
+    private String formatDuration(java.time.Duration duration) {
+        long hours = duration.toHours();
+        long minutes = duration.toMinutesPart();
+        long seconds = duration.toSecondsPart();
+        if (hours > 0) {
+            return String.format("%02d:%02d:%02d", hours, minutes, seconds);
+        }
+        return String.format("%02d:%02d", minutes, seconds);
+    }
+
+    public void loadBidHistory(java.util.List<com.auction.common.models.BidTransaction> history) {
+        Platform.runLater(() -> {
+            listBidHistory.getItems().clear();
+            priceSeries.getData().clear();
+
+            // Lấy thông tin Giá khởi điểm và Thời gian bắt đầu
+            double startPrice = currentAuction.getStartPrice();
+            String startTimeStr = (currentAuction.getStartTime() != null)
+                    ? timeFormat.format(java.sql.Timestamp.valueOf(currentAuction.getStartTime()))
+                    : timeFormat.format(new java.util.Date());
+
+            // 1. Vẽ điểm giá khởi điểm đầu tiên trên đồ thị
+            priceSeries.getData().add(new XYChart.Data<>(startTimeStr, startPrice));
+            if (history != null && !history.isEmpty()) {
+                com.auction.common.models.BidTransaction topBid = history.get(0);
+                String topName = (topBid.getBidderName() != null) ? topBid.getBidderName() : ("Bidder ID: " + topBid.getBidderId());
+                lblHighestBidder.setText("Bởi: " + topName);
+            } else {
+                lblHighestBidder.setText("Bởi: Chưa có người đặt");
+            }
+            if (history == null || history.isEmpty()) {
+                listBidHistory.getItems().add("[" + startTimeStr + "] Giá khởi điểm: " + String.format("%,.0f VND", startPrice));
+            } else {
+                // Đọc ngược List để vẽ đồ thị từ Cũ -> Mới (Nối tiếp sau điểm khởi điểm)
+                for (int i = history.size() - 1; i >= 0; i--) {
+                    com.auction.common.models.BidTransaction b = history.get(i);
+                    String time = (b.getTimeStamp() != null) ? timeFormat.format(java.sql.Timestamp.valueOf(b.getTimeStamp())) : "---";
+                    priceSeries.getData().add(new XYChart.Data<>(time, b.getBidAmount()));
+                }
+
+                // Đổ vào danh sách chữ (Sắp xếp Mới nhất trên cùng)
+                for (com.auction.common.models.BidTransaction b : history) {
+                    String time = (b.getTimeStamp() != null) ? timeFormat.format(java.sql.Timestamp.valueOf(b.getTimeStamp())) : "---";
+
+                    String nameToDisplay = (b.getBidderName() != null) ? b.getBidderName() : ("Bidder ID: " + b.getBidderId());
+
+                    listBidHistory.getItems().add("[" + time + "] " + nameToDisplay + " vừa đặt " + String.format("%,.0f VND", b.getBidAmount()));
+                }
+
+                // 2. Chèn dòng Giá khởi điểm xuống DƯỚI CÙNG của lịch sử
+                listBidHistory.getItems().add("[" + startTimeStr + "] Giá khởi điểm: " + String.format("%,.0f VND", startPrice));
+            }
+        });
     }
 
     @FXML
     private void handleManualBid() {
+        // 1. Kiểm tra trạng thái phiên
+        if (currentAuction.getStatus() == com.auction.common.models.AuctionStatus.OPEN) {
+            lblBidStatus.setText("Lỗi: Phiên đấu giá chưa mở cửa!");
+            return;
+        }
+        if (currentAuction.getStatus() != com.auction.common.models.AuctionStatus.RUNNING) {
+            lblBidStatus.setText("Lỗi: Phiên đấu giá đã kết thúc!");
+            return;
+        }
+
         try {
             double newBid = Double.parseDouble(txtManualBid.getText());
             if (newBid <= currentHighestPrice) {
@@ -51,10 +204,9 @@ public class AuctionRoomController {
             }
             lblBidStatus.setText("Đang gửi lệnh đặt giá...");
 
-            // Truyền thêm currentItemId vào Socket
             new Thread(() -> {
                 try {
-                    SocketClient.getInstance().sendBidRequest(currentItemId, newBid);
+                    SocketClient.getInstance().sendBidRequest(currentAuctionId, newBid);
                     Platform.runLater(() -> {
                         lblBidStatus.setText("");
                         txtManualBid.clear();
@@ -70,34 +222,90 @@ public class AuctionRoomController {
     }
 
     @FXML
-    private void handleEnableAutoBid() {
-        try {
-            double maxBid = Double.parseDouble(txtMaxBid.getText());
-            double increment = Double.parseDouble(txtIncrement.getText());
+    private void handleToggleAutoBid() {
+        if (!isAutoBidEnabled) {
 
-            // Truyền thêm currentItemId vào Socket
-            new Thread(() -> {
-                try {
-                    SocketClient.getInstance().sendAutoBidConfig(currentItemId, maxBid, increment);
-                    Platform.runLater(() -> {
-                        lblAutoBidStatus.setText("Trạng thái: Đã BẬT (Max: " + String.format("%,.0f", maxBid) + ")");
-                        lblAutoBidStatus.setStyle("-fx-text-fill: green; -fx-font-weight: bold;");
-                    });
-                } catch (Exception e) {
-                    Platform.runLater(() -> lblAutoBidStatus.setText("Lỗi: Không thể gửi cấu hình!"));
+            // ==========================================================
+            // THÊM MỚI: 1. Kiểm tra trạng thái phiên (Chặn ngay nếu chưa mở)
+            // ==========================================================
+            if (currentAuction.getStatus() == com.auction.common.models.AuctionStatus.OPEN) {
+                lblAutoBidStatus.setText("Lỗi: Phiên đấu giá chưa mở cửa!");
+                lblAutoBidStatus.setStyle("-fx-text-fill: red;");
+                return; // Chặn đứng luồng xử lý
+            }
+            if (currentAuction.getStatus() != com.auction.common.models.AuctionStatus.RUNNING) {
+                lblAutoBidStatus.setText("Lỗi: Phiên đấu giá đã kết thúc!");
+                lblAutoBidStatus.setStyle("-fx-text-fill: red;");
+                return; // Chặn đứng luồng xử lý
+            }
+
+            // LOGIC BẬT AUTO-BID
+            try {
+                double maxBid = Double.parseDouble(txtMaxBid.getText());
+                double increment = Double.parseDouble(txtIncrement.getText());
+
+                // 2. Kiểm tra điều kiện chặn giá tối đa hợp lệ
+                if (maxBid <= currentHighestPrice) {
+                    lblAutoBidStatus.setText("Lỗi: Giá tối đa phải lớn hơn giá hiện tại!");
+                    lblAutoBidStatus.setStyle("-fx-text-fill: red;");
+                    return;
                 }
-            }).start();
-        } catch (Exception e) {
-            lblAutoBidStatus.setText("Lỗi cấu hình số tiền!");
-            lblAutoBidStatus.setStyle("-fx-text-fill: red;");
+
+                // 3. Kiểm tra bước giá lớn hơn 0
+                if (increment <= 0) {
+                    lblAutoBidStatus.setText("Lỗi: Bước giá phải lớn hơn 0!");
+                    lblAutoBidStatus.setStyle("-fx-text-fill: red;");
+                    return;
+                }
+
+                // Nếu vượt qua tất cả các chốt chặn trên mới tiến hành gửi cấu hình lên Server
+                SocketClient.getInstance().sendAutoBidConfig(currentAuctionId, maxBid, increment);
+
+                isAutoBidEnabled = true;
+                Platform.runLater(() -> {
+                    btnAutoBid.setText("Tắt Auto-Bid");
+                    btnAutoBid.setStyle("-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-font-weight: bold;");
+                    lblAutoBidStatus.setText("Trạng thái: Đang bật");
+                    lblAutoBidStatus.setStyle("-fx-text-fill: green;");
+                    txtMaxBid.setDisable(true);
+                    txtIncrement.setDisable(true);
+                });
+            } catch (NumberFormatException e) {
+                lblAutoBidStatus.setText("Lỗi: Kiểm tra lại số tiền!");
+                lblAutoBidStatus.setStyle("-fx-text-fill: red;");
+            } catch (Exception e) {
+                lblAutoBidStatus.setText("Lỗi: Không thể gửi cấu hình!");
+                lblAutoBidStatus.setStyle("-fx-text-fill: red;");
+            }
+        } else {
+            // LOGIC TẮT AUTO-BID
+            try {
+                SocketClient.getInstance().sendCancelAutoBid(currentAuctionId);
+
+                isAutoBidEnabled = false;
+                Platform.runLater(() -> {
+                    btnAutoBid.setText("Bật Auto-Bid");
+                    btnAutoBid.setStyle("-fx-background-color: #8e44ad; -fx-text-fill: white; -fx-font-weight: bold;");
+                    lblAutoBidStatus.setText("Trạng thái: Đang tắt");
+                    lblAutoBidStatus.setStyle("-fx-text-fill: #7f8c8d; -fx-font-style: italic;");
+                    txtMaxBid.setDisable(false);
+                    txtIncrement.setDisable(false);
+                });
+            } catch (Exception e) {
+                lblAutoBidStatus.setText("Lỗi: Không thể tắt Auto-Bid!");
+                lblAutoBidStatus.setStyle("-fx-text-fill: red;");
+            }
         }
     }
 
     public void triggerRealtimeUpdate(double newPrice, String bidderName) {
         Platform.runLater(() -> {
             updatePriceOnUI(newPrice, bidderName);
-            triggerAntiSnipingUI();
         });
+    }
+
+    public long getCurrentAuctionId() {
+        return currentAuctionId;
     }
 
     private void updatePriceOnUI(double newPrice, String bidderName) {

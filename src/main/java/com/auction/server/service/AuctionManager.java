@@ -30,14 +30,17 @@ public class AuctionManager {
 
     public static void loadPendingAuctions(){
         try {
-            List<Auction> running = auctionDAO.getAllRunningAuctions();
-            for (Auction a : running) {
-                if (a.getEndTime().isAfter(LocalDateTime.now())) {
-                    a.startAuction(); // chưa đến lúc kết thúc thì kích hoạt lại
-                } else {
-                    a.endAuction();
-                    ClientManager.getInstance().broadcast("FINISHED| Phiên đấu giá" + a.getAuctionId());
-                    auctionDAO.updateAuction(a);
+            List<Auction> activeAuctions = auctionDAO.getAllRunningAuctions();
+            for (Auction a : activeAuctions) {
+                // Kích hoạt lại bộ đếm cho cả phiên đang chờ (OPEN) và đang chạy (RUNNING)
+                if (a.getStatus() == AuctionStatus.OPEN || a.getStatus() == AuctionStatus.RUNNING) {
+                    if (a.getEndTime().isAfter(LocalDateTime.now())) {
+                        a.startAuction();
+                    } else {
+                        a.endAuction();
+                        ClientManager.getInstance().broadcast("FINISHED| Phiên đấu giá" + a.getAuctionId());
+                        auctionDAO.updateAuction(a);
+                    }
                 }
             }
         }

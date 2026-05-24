@@ -4,6 +4,8 @@ import com.auction.common.models.*;
 import com.auction.server.repository.AuctionDAO;
 import com.auction.server.repository.BidDAO;
 import com.auction.server.service.AuctionService;
+
+import java.time.LocalDateTime;
 import java.util.List;
 
 public class DatabaseFlowTest {
@@ -25,15 +27,23 @@ public class DatabaseFlowTest {
 
             // 3. Test Tạo phiên đấu giá (10 giây)
             System.out.println("\n[Bước 1] Tạo phiên đấu giá...");
-            auctionService.createNewAuction(seller, laptop, 1000.0, 10);
+
+            // TẠO THỜI GIAN BẮT ĐẦU VÀ KẾT THÚC ĐỂ TRUYỀN VÀO HÀM MỚI
+            LocalDateTime startTime = LocalDateTime.now();
+            LocalDateTime endTime = startTime.plusSeconds(10);
+
+            // Truyền đủ 5 tham số chuẩn
+            auctionService.createNewAuction(seller, laptop, 1000.0, LocalDateTime.now(), LocalDateTime.now().plusSeconds(10));
 
             // Lấy ID phiên vừa tạo (ID tự tăng trong DAO bắt đầu từ 1)
             long auctionId = 1;
             Auction auction = auctionDAO.getAuctionById(auctionId);
 
-            // Kích hoạt phiên để chuyển sang trạng thái RUNNING
-            auction.startAuction();
-            System.out.println("Trạng thái phiên: " + auction.getStatus());
+            if (auction != null) {
+                // Kích hoạt phiên để chuyển sang trạng thái RUNNING
+                auction.startAuction();
+                System.out.println("Trạng thái phiên: " + auction.getStatus());
+            }
 
             // 4. Test Đặt giá
             System.out.println("\n[Bước 2] Người dùng đặt giá...");
@@ -58,7 +68,9 @@ public class DatabaseFlowTest {
 
             // Kiểm tra giá cao nhất hiện tại trong AuctionDAO
             Auction updatedAuction = auctionDAO.getAuctionById(auctionId);
-            System.out.println("Giá cao nhất hiện tại: " + updatedAuction.getCurrentHighestPrice());
+            if (updatedAuction != null) {
+                System.out.println("Giá cao nhất hiện tại: " + updatedAuction.getCurrentHighestPrice());
+            }
 
             // Kiểm tra lịch sử đấu giá trong BidDAO
             List<BidTransaction> history = bidDAO.getBidsByAuction(auctionId);

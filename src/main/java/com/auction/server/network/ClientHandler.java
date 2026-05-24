@@ -81,7 +81,35 @@ public class ClientHandler implements Runnable {
                         long auctionId = (long) in.readObject();
                         double bidAmount = (double) in.readObject();
 
+                        System.out.println("[Server] Có lệnh đặt giá: " + bidAmount + " cho phiên " + auctionId);
+
                         handleBid(auctionId, bidAmount);
+                        break;
+
+                    case "SETUP_AUTO_BID":
+                        long autoBidAuctionId = in.readLong();
+                        double maxBid = in.readDouble();
+                        double increment = in.readDouble();
+
+                        try {
+                            // Gọi luồng xử lý Auto-Bid đã được xây dựng trong AuctionService
+                            auctionService.enableAutoBid(authService.getCurrentUser(), autoBidAuctionId, maxBid, increment);
+
+                            out.writeObject("AUTOBID_SUCCESS");
+                        } catch (Exception e) {
+                            out.writeObject("AUTOBID_FAILED|" + e.getMessage());
+                        }
+                        break;
+
+                    case "CANCEL_AUTO_BID":
+                        long cancelAuctionId = in.readLong();
+                        try {
+                            // Gọi luồng xóa Bot trong AuctionService
+                            auctionService.cancelAutoBid(authService.getCurrentUser().getId(), cancelAuctionId);
+                            out.writeObject("CANCEL_AUTOBID_SUCCESS");
+                        } catch (Exception e) {
+                            out.writeObject("CANCEL_AUTOBID_FAILED|" + e.getMessage());
+                        }
                         break;
 
                     case "CREATE_AUCTION":
@@ -94,13 +122,14 @@ public class ClientHandler implements Runnable {
                             break;
                         }
                         try {
-                            // 2. Đọc dữ liệu theo đúng thứ tự Client gửi (Item -> double -> long)
+                            // 2. Đọc dữ liệu chuẩn xác theo luồng Client gửi
                             Item item = (Item) in.readObject();
                             double startPrice = (double) in.readObject();
-                            long duration = (long) in.readObject();
+                            java.time.LocalDateTime startTime = (java.time.LocalDateTime) in.readObject();
+                            java.time.LocalDateTime endTime = (java.time.LocalDateTime) in.readObject();
 
-                            // 3. Gọi AuctionService để xử lý nghiệp vụ lưu trữ
-                            auctionService.createNewAuction(authService.getCurrentUser(), item, startPrice, duration);
+                            // 3. Gọi AuctionService
+                            auctionService.createNewAuction(authService.getCurrentUser(), item, startPrice, startTime, endTime);
 
                             // 4. Phản hồi thành công
                             out.writeObject("CREATE_SUCCESS");
@@ -132,8 +161,9 @@ public class ClientHandler implements Runnable {
                     case "GET_BID_HISTORY":
                         long histAuctionId = (long) in.readObject();
                         synchronized (out) {
+                            out.writeObject("BID_HISTORY_SUCCESS"); // THÊM DÒNG NÀY ĐỂ GẮN NHÃN
                             out.writeObject(auctionService.getBidAuctionHistory(histAuctionId));
-                            out.reset(); // Để nhận lịch sử mới nhất nếu có người vừa thầu
+                            out.reset();
                             out.flush();
                         }
                         break;
@@ -151,6 +181,33 @@ public class ClientHandler implements Runnable {
                             out.writeObject("SEND_ITEM_SUCCESS");
                         } catch (Exception e) {
                             out.writeObject("SEND_ITEM_FAILED|" + e.getMessage());
+                        }
+                        break;
+
+                    case "GET_SELLER_AUCTIONS":
+                        synchronized (out) {
+                            out.writeObject(auctionService.getAuctionsBySeller(authService.getCurrentUser().getId()));
+                            out.reset();
+                            out.flush();
+                        }
+                        break;
+
+                    case "GET_WON_AUCTIONS":
+                        synchronized (out) {
+                            out.writeObject(auctionService.getWonAuctions(authService.getCurrentUser().getId()));
+                            out.reset();
+                            out.flush();
+                        }
+                        break;
+
+                    case "UPDATE_AUCTION_STATUS":
+                        long aucId = (long) in.readObject();
+                        String newStatus = (String) in.readObject();
+                        try {
+                            auctionService.updateAuctionStatusOnly(aucId, newStatus);
+                            out.writeObject("UPDATE_STATUS_SUCCESS");
+                        } catch (Exception e) {
+                            out.writeObject("UPDATE_STATUS_FAILED|" + e.getMessage());
                         }
                         break;
 

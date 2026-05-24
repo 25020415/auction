@@ -1,19 +1,18 @@
 package com.auction.client.ui;
 
-import com.auction.common.models.Auction;
-import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.paint.Color;
+import javafx.stage.Stage;
 import com.auction.common.models.Item;
 import com.auction.common.models.ItemFactory;
-import javafx.stage.Stage;
-
-import java.io.ObjectOutputStream;
-import java.net.Socket;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 public class ItemController {
+
+    // Biến static lưu Stage hiện tại để ClientListener có thể tìm thấy và tắt đi khi thành công
+    public static Stage currentStage;
 
     @FXML private ComboBox<String> cbType;
     @FXML private TextField txtTitle;
@@ -21,57 +20,73 @@ public class ItemController {
     @FXML private TextField txtStartPrice;
     @FXML private TextField txtSellerId;
     @FXML private TextField txtExtraInfo;
+    @FXML private TextField txtStartTime;
     @FXML private TextField txtDuration;
     @FXML private Label lblStatus;
 
-    private ObservableList<Item> mainItemList;
-
     @FXML
     public void initialize() {
-        cbType.getItems().addAll("ART", "ELECTRONICS", "VEHICLE");
-    }
-
-    public void setMainItemList(ObservableList<Item> list) {
-        this.mainItemList = list;
+        cbType.getItems().addAll("Art", "Electronics", "Vehicle");
     }
 
     @FXML
     public void handleSendItem() {
         try {
+            // Lưu lại Stage hiện tại trước khi gửi dữ liệu ngầm
+            if (lblStatus != null && lblStatus.getScene() != null) {
+                currentStage = (Stage) lblStatus.getScene().getWindow();
+            }
+
             String type = cbType.getValue();
             if (type == null) {
                 lblStatus.setText("Vui lòng chọn loại sản phẩm!");
                 lblStatus.setTextFill(Color.RED);
                 return;
             }
+
             String title = txtTitle.getText();
             String desc = txtDescription.getText();
             double price = Double.parseDouble(txtStartPrice.getText());
             long sellerId = Long.parseLong(txtSellerId.getText());
             String extra = txtExtraInfo.getText();
-            long duration=Long.parseLong(txtDuration.getText());
-            LocalDateTime endTime = LocalDateTime.now().plusMinutes(duration);
-            Item myItem = ItemFactory.createItem(type, title, desc, price, sellerId, extra);
-            try (Socket socket = new Socket("127.0.0.1", 9999);
-                 ObjectOutputStream out = new ObjectOutputStream(socket.getOutputStream())) {
 
-                out.writeObject(myItem);
-                out.flush();
-                if (mainItemList != null) {
-                    mainItemList.add(myItem);
-                }
+            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+            LocalDateTime startTime = LocalDateTime.parse(txtStartTime.getText(), formatter);
 
-                // CHÚ THÍCH SỬA: Lấy Stage (cửa sổ hiện tại) dựa vào một nút bấm hoặc ô nhập liệu bất kỳ và đóng nó lại
-                Stage currentStage = (Stage) txtTitle.getScene().getWindow();
-                currentStage.close();
-
-            } catch (Exception e) {
-                lblStatus.setText("Lỗi mạng: Kiểm tra xem Server đã bật chưa!");
+            if (startTime.isBefore(LocalDateTime.now())) {
+                lblStatus.setText("Lỗi: Thời gian bắt đầu phải sau thời gian hiện tại!");
                 lblStatus.setTextFill(Color.RED);
+                return;
             }
 
+            long durationMinutes = Long.parseLong(txtDuration.getText());
+            LocalDateTime endTime = startTime.plusMinutes(durationMinutes);
+
+            Item myItem = ItemFactory.createItem(type, title, desc, price, sellerId, extra);
+
+            lblStatus.setText("Đang gửi...");
+            lblStatus.setTextFill(Color.BLACK);
+
+            new Thread(() -> {
+                try {
+                    com.auction.client.network.SocketClient.getInstance().sendCreateAuctionRequest(myItem, price, startTime, endTime);
+                    javafx.application.Platform.runLater(() -> {
+                        lblStatus.setText("Đã gửi! Đang chờ Server xử lý...");
+                        lblStatus.setTextFill(Color.BLUE);
+                    });
+                } catch (Exception e) {
+                    javafx.application.Platform.runLater(() -> {
+                        lblStatus.setText("Lỗi mạng: " + e.getMessage());
+                        lblStatus.setTextFill(Color.RED);
+                    });
+                }
+            }).start();
+
+        } catch (java.time.format.DateTimeParseException dtpe) {
+            lblStatus.setText("Lỗi: Nhập sai định dạng thời gian (VD: 2026-05-20 08:00)");
+            lblStatus.setTextFill(Color.RED);
         } catch (NumberFormatException e) {
-            lblStatus.setText("Lỗi nhập liệu: Giá tiền và ID phải là SỐ!");
+            lblStatus.setText("Lỗi nhập liệu: Giá tiền, ID và Số phút phải là SỐ!");
             lblStatus.setTextFill(Color.RED);
         } catch (Exception e) {
             lblStatus.setText("Lỗi hệ thống: " + e.getMessage());

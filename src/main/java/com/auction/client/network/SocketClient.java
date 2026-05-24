@@ -117,25 +117,21 @@ public class SocketClient {
         out.writeObject(newUser);
         out.flush();
     }
-
-    public void sendBidRequest(int itemId, double bidAmount) throws Exception {
+    public void sendBidRequest(long auctionId, double bidAmount) throws Exception {
         connect();
-        out.writeObject("PLACE_BID");
-        out.writeInt(itemId);
-        out.writeDouble(bidAmount);
+        out.writeObject("BID");
+        out.writeObject(auctionId); // Gửi dạng Object để Server dùng readObject()
+        out.writeObject(bidAmount);
         out.flush();
-
-        String response = (String) in.readObject();
-        if (!response.equals("BID_SUCCESS")) {
-            throw new Exception(response);
-        }
     }
 
-    public void sendCreateAuctionRequest(Item item, double startPrice, long duration) throws Exception {
+    public void sendCreateAuctionRequest(Item item, double startPrice, java.time.LocalDateTime startTime, java.time.LocalDateTime endTime) throws Exception {
+        connect();
         out.writeObject("CREATE_AUCTION");
         out.writeObject(item);
         out.writeObject(startPrice);
-        out.writeObject(duration);
+        out.writeObject(startTime);
+        out.writeObject(endTime);
         out.flush();
     }
 
@@ -157,18 +153,20 @@ public class SocketClient {
         logger.info("[SocketClient] Đã gửi item test lên Server!");
     }
 
-    public void sendAutoBidConfig(int itemId, double maxBid, double increment) throws Exception {
+    public void sendAutoBidConfig(long auctionId, double maxBid, double increment) throws Exception {
         connect();
         out.writeObject("SETUP_AUTO_BID");
-        out.writeInt(itemId);
+        out.writeLong(auctionId);
         out.writeDouble(maxBid);
         out.writeDouble(increment);
         out.flush();
+    }
 
-        String status = (String) in.readObject();
-        if (!status.equals("AUTOBID_ENABLED")) {
-            throw new Exception(status);
-        }
+    public void sendCancelAutoBid(long auctionId) throws Exception {
+        connect();
+        out.writeObject("CANCEL_AUTO_BID");
+        out.writeLong(auctionId);
+        out.flush();
     }
 
     public List<Double> getPriceHistory(int itemId) throws Exception {
@@ -184,6 +182,32 @@ public class SocketClient {
         connect();
         out.writeObject("CHECK_ANTI_SNIPE");
         out.writeInt(itemId);
+        out.flush();
+    }
+    public void getSellerAuctions() throws Exception {
+        connect();
+        out.writeObject("GET_SELLER_AUCTIONS");
+        out.flush();
+    }
+
+    public void getWonAuctions() throws Exception {
+        connect();
+        out.writeObject("GET_WON_AUCTIONS");
+        out.flush();
+    }
+
+    public void updateAuctionStatus(long auctionId, String newStatus) throws Exception {
+        connect();
+        out.writeObject("UPDATE_AUCTION_STATUS");
+        out.writeObject(auctionId);
+        out.writeObject(newStatus);
+        out.flush();
+    }
+
+    public void requestBidHistory(long auctionId) throws Exception {
+        connect();
+        out.writeObject("GET_BID_HISTORY");
+        out.writeObject(auctionId);
         out.flush();
     }
 

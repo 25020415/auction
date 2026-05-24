@@ -1,6 +1,8 @@
 package com.auction.client.network;
 
 import com.auction.common.models.User;
+import com.auction.client.ui.ItemController;
+import com.auction.client.ui.MainDashboardController;
 import javafx.application.Platform;
 import java.io.EOFException;
 import java.io.ObjectInputStream;
@@ -77,13 +79,61 @@ public class ClientListener implements Runnable {
                 Platform.runLater(() -> listener.onRegisterResponse(false, parts.length > 1 ? parts[1] : "Unknown"));
                 break;
 
+            case "CREATE_SUCCESS":
+                Platform.runLater(() -> {
+                    // 1. Thông báo cho người dùng
+                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION);
+                    alert.setTitle("Thành công");
+                    alert.setHeaderText(null);
+                    alert.setContentText("Đã tạo phiên đấu giá thành công!");
+                    alert.showAndWait();
+
+                    // 2. Tìm và đóng cửa sổ "Thêm sản phẩm mới"
+                    if (ItemController.currentStage != null) {
+                        ItemController.currentStage.close();
+                    }
+
+                    // 3. Gọi hàm làm mới danh sách tự động trên Dashboard
+                    if (MainDashboardController.instance != null) {
+                        MainDashboardController.instance.handleRefresh();
+                    }
+                });
+                break;
+
+            case "CREATE_FAILED":
+                String reason = parts.length > 1 ? parts[1] : "Lỗi không xác định từ Server";
+                Platform.runLater(() -> {
+                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
+                    alert.setTitle("Thất bại");
+                    alert.setHeaderText(null);
+                    alert.setContentText("Không thể tạo phiên: " + reason);
+                    alert.showAndWait();
+                });
+                break;
+
             case "UPDATE_PRICE":
                 long auctionId = Long.parseLong(parts[1]);
                 double newPrice = Double.parseDouble(parts[2]);
-                Platform.runLater(() -> listener.onPriceUpdated(auctionId, newPrice));
+                // Lấy thêm tên người đặt giá (parts[3]), nếu không có thì để mặc định là System
+                String bidderName = parts.length > 3 ? parts[3] : "System";
+                Platform.runLater(() -> listener.onPriceUpdated(auctionId, newPrice, bidderName));
+                break;
+
+            case "BID_HISTORY_SUCCESS":
+                try {
+                    Object historyObj = in.readObject();
+                    if (historyObj instanceof List) {
+                        Platform.runLater(() -> listener.onBidHistoryReceived((List<com.auction.common.models.BidTransaction>) historyObj));
+                    }
+                } catch (Exception e) {
+                    System.err.println("Lỗi đọc lịch sử: " + e.getMessage());
+                }
                 break;
 
             case "BID_SUCCESS":
+                try {
+                    in.readObject();
+                } catch (Exception e) {}
                 Platform.runLater(() -> listener.onBidResponse(true, "Đặt giá thành công!"));
                 break;
 
@@ -91,8 +141,52 @@ public class ClientListener implements Runnable {
                 Platform.runLater(() -> listener.onBidResponse(false, parts.length > 1 ? parts[1] : "Unknown"));
                 break;
 
+            case "AUTOBID_SUCCESS":
+                Platform.runLater(() -> {
+                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION);
+                    alert.setTitle("Thành công");
+                    alert.setHeaderText(null);
+                    alert.setContentText("Cài đặt Auto-Bid thành công! Hệ thống sẽ tự động trả giá giúp bạn.");
+                    alert.showAndWait();
+                });
+                break;
+
+            case "AUTOBID_FAILED":
+                String autoBidErr = parts.length > 1 ? parts[1] : "Lỗi không xác định";
+                Platform.runLater(() -> {
+                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
+                    alert.setTitle("Thất bại");
+                    alert.setHeaderText(null);
+                    alert.setContentText("Không thể cài đặt Auto-Bid: " + autoBidErr);
+                    alert.showAndWait();
+                });
+                break;
+
+            case "UPDATE_STATUS_SUCCESS":
+                Platform.runLater(() -> {
+                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION);
+                    alert.setTitle("Thành công");
+                    alert.setHeaderText(null);
+                    alert.setContentText("Cập nhật trạng thái thành công!");
+                    alert.showAndWait();
+                    // Load lại bảng
+                    if (MainDashboardController.instance != null) {
+                        MainDashboardController.instance.handleRefresh();
+                    }
+                });
+                break;
+            case "UPDATE_STATUS_FAILED":
+                Platform.runLater(() -> {
+                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
+                    alert.setTitle("Lỗi");
+                    alert.setHeaderText(null);
+                    alert.setContentText("Không thể cập nhật trạng thái!");
+                    alert.show();
+                });
+                break;
+
             default:
-                System.out.println("[ClientListener] Nhận thông điệp chưa phân loại: " + msg);
+                System.out.println("[ClientListener] Thông điệp chưa phân loại: " + msg);
                 break;
         }
     }
