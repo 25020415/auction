@@ -29,4 +29,9 @@ public abstract class User implements Serializable {
     public void setPassWord(String p) { passWord = p; }
     public void setId(long i) { id=i;}
     public void setRole(Role r) { role=r; }
+    // Thêm vào dưới cùng của class User (trước dấu đóng ngoặc nhọn cuối cùng)
+    private String status = "ACTIVE";
+    
+    public String getStatus() { return status; }
+    public void setStatus(String s) { status = s; }
 }

@@ -146,18 +146,6 @@ public class ClientHandler implements Runnable {
                         }
                         break;
 
-                    case "DELETE_AUCTION":
-                        // 3.1.2 Quản lý sản phẩm: Xóa sản phẩm
-                        long deleteId = (long) in.readObject();
-                        try {
-                            // Service sẽ kiểm tra quyền: Chỉ Admin hoặc chủ Seller mới được xóa
-                            auctionService.deleteAuction(authService.getCurrentUser(), deleteId);
-                            out.writeObject("DELETE_SUCCESS");
-                        } catch (Exception e) {
-                            out.writeObject("DELETE_FAILED|" + e.getMessage());
-                        }
-                        break;
-
                     case "GET_BID_HISTORY":
                         long histAuctionId = (long) in.readObject();
                         synchronized (out) {
@@ -208,6 +196,36 @@ public class ClientHandler implements Runnable {
                             out.writeObject("UPDATE_STATUS_SUCCESS");
                         } catch (Exception e) {
                             out.writeObject("UPDATE_STATUS_FAILED|" + e.getMessage());
+                        }
+                        break;
+                    case "DELETE_AUCTION":
+                        try {
+                            long auctionIdToDelete = (long) in.readObject();
+                            auctionService.deleteAuctionAndItem(authService.getCurrentUser(), auctionIdToDelete);
+                            out.writeObject("DELETE_SUCCESS");
+                            
+                            // Báo cho toàn hệ thống cập nhật lại bảng
+                            com.auction.server.network.ClientManager.getInstance().broadcast("REFRESH_AUCTIONS");
+                        } catch (Exception e) {
+                            out.writeObject("DELETE_FAILED|" + e.getMessage());
+                        }
+                        break;
+
+                    case "EDIT_AUCTION":
+                        try {
+                            long auctionIdToEdit = (long) in.readObject();
+                            Item updatedItem = (Item) in.readObject();
+                            double newStartPrice = (double) in.readObject();
+                            java.time.LocalDateTime newStartTime = (java.time.LocalDateTime) in.readObject();
+                            java.time.LocalDateTime newEndTime = (java.time.LocalDateTime) in.readObject();
+
+                            auctionService.updateAuctionAndItem(authService.getCurrentUser(), auctionIdToEdit, updatedItem, newStartPrice, newStartTime, newEndTime);
+                            out.writeObject("EDIT_SUCCESS");
+                            
+                            // Báo cho toàn hệ thống cập nhật lại bảng
+                            com.auction.server.network.ClientManager.getInstance().broadcast("REFRESH_AUCTIONS");
+                        } catch (Exception e) {
+                            out.writeObject("EDIT_FAILED|" + e.getMessage());
                         }
                         break;
 

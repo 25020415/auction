@@ -69,4 +69,38 @@ public class ItemRepository {
         }
         return itemList;
     }
+    // === BỔ SUNG: HÀM CẬP NHẬT SẢN PHẨM ===
+    public static synchronized void updateItem(Item item) throws Exception {
+        String sql = "UPDATE items SET title=?, description=?, start_price=?, extra_info=? WHERE id=?";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+
+            pstmt.setString(1, item.getTitle());
+            pstmt.setString(2, item.getDescription());
+            pstmt.setDouble(3, item.getStartPrice());
+            
+            String extraInfo = "";
+            if (item instanceof Art) extraInfo = ((Art) item).getArtistName();
+            else if (item instanceof Electronics) extraInfo = String.valueOf(((Electronics) item).getWarrantyMonths());
+            else if (item instanceof Vehicle) extraInfo = ((Vehicle) item).getBrand();
+            
+            pstmt.setString(4, extraInfo);
+            pstmt.setLong(5, item.getItemId());
+
+            int rows = pstmt.executeUpdate();
+            if (rows == 0) throw new Exception("Không tìm thấy sản phẩm trong kho để cập nhật!");
+            System.out.println("[DATABASE] Đã cập nhật sản phẩm ID: " + item.getItemId());
+        }
+    }
+
+    // === BỔ SUNG: HÀM XÓA SẢN PHẨM ===
+    public static synchronized void deleteItem(long itemId) throws Exception {
+        String sql = "DELETE FROM items WHERE id=?";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setLong(1, itemId);
+            pstmt.executeUpdate();
+            System.out.println("[DATABASE] Đã xóa sản phẩm ID: " + itemId);
+        }
+    }
 }

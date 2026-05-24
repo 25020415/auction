@@ -5,5 +5,5 @@ public enum AuctionStatus {
     RUNNING,    // Đang diễn ra, cho phép đặt giá
     FINISHED,   // Đã kết thúc (hết giờ)
     PAID,       // Người thắng đã thanh toán
-    CANCELED    // Bị hủy bỏ
+    CANCELLED   // Bị hủy bỏ
 }

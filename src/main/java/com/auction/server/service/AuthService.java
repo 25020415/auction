@@ -12,6 +12,9 @@ public class AuthService{
     public User login(String username, String password) throws Exception {
         // Xác thực qua DAO
         User user = userManager.login(username, password);
+        if ("BANNED".equals(user.getStatus())) {
+            throw new Exception("Loi: Tai khoan cua ban da bi khoa!");
+        }
         // Nếu thành công, giữ lại làm Session cho riêng kết nối này
         this.currentUser = user;
         return user;

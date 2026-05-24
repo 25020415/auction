@@ -4,7 +4,7 @@ import com.auction.common.models.*;
 
 import java.sql.*;
 import java.io.*;
-import com.auction.common.models.UserFactory;
+
 import com.auction.server.database.DBConnection;
 
 public class UserDAO{
@@ -78,6 +78,20 @@ public class UserDAO{
         String pass=rs.getString("password");
         Role role=Role.valueOf(rs.getString("role"));
         User user = UserFactory.createUser(id,name,pass,role);
+        user.setStatus(rs.getString("status"));
         return user;
+    }
+    public User getUserById(long id) throws Exception {
+        String sql = "SELECT * FROM users WHERE id = ?";
+        try (java.sql.Connection conn = com.auction.server.database.DBConnection.getConnection();
+             java.sql.PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, id);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return mapResultSetToUser(rs);
+                }
+            }
+        }
+        return null;
     }
 }
