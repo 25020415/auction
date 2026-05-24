@@ -12,7 +12,7 @@ module com.auction.auction {
     opens com.auction.client.ui to javafx.fxml;
     opens com.auction to javafx.fxml;
     opens com.auction.client to javafx.fxml;
-    opens com.auction.test to javafx.fxml;
+    //opens com.auction.test to javafx.fxml;
 
     // Mở Model cho javafx.base để hiển thị dữ liệu lên TableView
     opens com.auction.common.models to javafx.base, com.google.gson;

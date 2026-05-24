@@ -289,7 +289,7 @@ public class AuctionService {
         }
 
         // Kiểm tra điều kiện: Chỉ được xóa phòng đang ở trạng thái chuẩn bị (OPEN) hoặc đã hủy (CANCELLED)
-        if (auction.getStatus() != AuctionStatus.OPEN && auction.getStatus() != AuctionStatus.CANCELLED) {
+        if (auction.getStatus() != AuctionStatus.OPEN && auction.getStatus() != AuctionStatus.CANCELED) {
             throw new Exception("Không thể xóa phiên đấu giá đang trong tiến trình (RUNNING) hoặc đã kết thúc!");
         }
 
@@ -315,7 +315,7 @@ public class AuctionService {
             throw new Exception("Bạn không có quyền chỉnh sửa thông tin sản phẩm này!");
         }
 
-        if (auction.getStatus() != AuctionStatus.OPEN && auction.getStatus() != AuctionStatus.CANCELLED) {
+        if (auction.getStatus() != AuctionStatus.OPEN && auction.getStatus() != AuctionStatus.CANCELED) {
             throw new Exception("Không thể sửa sản phẩm đang ĐẤU GIÁ (RUNNING) hoặc ĐÃ KẾT THÚC!");
         }
 
@@ -327,7 +327,7 @@ public class AuctionService {
         auction.setEndTime(newEndTime);
 
         // Hồi sinh phòng đấu giá nếu trước đó nó ở trạng thái bị hủy
-        if (auction.getStatus() == AuctionStatus.CANCELLED) {
+        if (auction.getStatus() == AuctionStatus.CANCELED) {
             auction.setStatus(AuctionStatus.OPEN);
         }
 

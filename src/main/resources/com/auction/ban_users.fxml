@@ -27,7 +27,7 @@
     </TableView>
 
     <HBox spacing="10" alignment="CENTER_RIGHT">
-        <Button text="Khóa tài khoản (Ban)" onAction="#handleBanUser"
+        <Button fx:id="btnToggleBan" text="Khóa tài khoản (Ban)" onAction="#handleToggleBanStatus"
                 style="-fx-background-color: #c0392b; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8 15;"/>
         <Button text="Đóng" onAction="#handleClose"
                 style="-fx-background-color: #7f8c8d; -fx-text-fill: white; -fx-padding: 8 15;"/>

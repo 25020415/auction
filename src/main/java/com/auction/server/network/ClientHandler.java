@@ -245,16 +245,26 @@ public class ClientHandler implements Runnable {
 
                     case "GET_BY_STATUS":
                         synchronized (out) {
-                            // Đọc thêm tham số trạng thái (String) mà Client gửi kèm sau tên lệnh
-                            AuctionStatus statusStr = (AuctionStatus) in.readObject();
+                            // 1. Đọc dữ liệu dưới dạng String (vì Client gửi String)
+                            String statusString = (String) in.readObject();
 
-                            // Gọi Service lọc danh sách theo trạng thái truyền lên
-                            List<Auction> filteredAuctions = auctionService.getAuctionsByStatus(statusStr);
+                            try {
+                                // 2. Chuyển chuỗi String thành Enum AuctionStatus
+                                AuctionStatus statusEnum = AuctionStatus.valueOf(statusString);
 
-                            out.writeObject(filteredAuctions);
-                            out.reset();
-                            out.flush();
-                            System.out.println("[Server] Admin lọc trạng thái [" + statusStr + "], tìm thấy: " + filteredAuctions.size());
+                                // 3. Gọi Service lọc danh sách theo trạng thái truyền lên
+                                List<Auction> filteredAuctions = auctionService.getAuctionsByStatus(statusEnum);
+
+                                out.writeObject(filteredAuctions);
+                                out.reset();
+                                out.flush();
+                                System.out.println("[Server] Admin lọc trạng thái [" + statusEnum + "], tìm thấy: " + filteredAuctions.size());
+                            } catch (IllegalArgumentException e) {
+                                // Xử lý trường hợp chuỗi gửi lên không khớp với bất kỳ giá trị nào trong Enum
+                                System.err.println("[Server] Lỗi: Client gửi trạng thái không hợp lệ: " + statusString);
+                                out.writeObject("GET_BY_STATUS_FAILED|Trạng thái không hợp lệ");
+                                out.flush();
+                            }
                         }
                         break;
 
@@ -290,6 +300,37 @@ public class ClientHandler implements Runnable {
                             e.printStackTrace();
                             synchronized (out) {
                                 out.writeObject("BAN_USER_FAILED|" + e.getMessage());
+                                out.flush();
+                            }
+                        }
+                        break;
+
+                    case "UNBAN_USER":
+                        try {
+                            Object idObjUnban = in.readObject();
+                            if (idObjUnban instanceof Long) {
+                                long userIdToUnban = (Long) idObjUnban;
+                                System.out.println("[Server] Nhận lệnh UNBAN người dùng có ID: " + userIdToUnban);
+
+                                userManager.unbanUser(authService.getCurrentUser(), userIdToUnban);
+
+                                synchronized (out) {
+                                    out.writeObject("UNBAN_USER_SUCCESS");
+                                    out.reset();
+                                    out.flush();
+
+                                    List<User> allUsers = userManager.getAllUsers(authService.getCurrentUser());
+                                    out.writeObject(allUsers);
+                                    out.reset();
+                                    out.flush();
+                                    System.out.println("[Server] Đã mở khóa và gửi lại danh sách toàn bộ " + allUsers.size() + " người dùng.");
+                                }
+                            }
+                        } catch (Exception e) {
+                            System.err.println("[Server] Lỗi xử lý UNBAN_USER: " + e.getMessage());
+                            e.printStackTrace();
+                            synchronized (out) {
+                                out.writeObject("UNBAN_USER_FAILED|" + e.getMessage());
                                 out.flush();
                             }
                         }

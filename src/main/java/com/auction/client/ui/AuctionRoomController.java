@@ -109,10 +109,10 @@ public class AuctionRoomController {
             listBidHistory.getItems().add("[" + currentTime + "] Giá cao nhất đầu phiên: " + String.format("%,.0f VND", currentHighestPrice) + " (Bởi: " + leaderName + ")");
         }
 
-        // 2. ẨN TÍNH NĂNG ĐẶT GIÁ NẾU LÀ SELLER
-        if ("SELLER".equalsIgnoreCase(userRole) && biddingSection != null) {
+        // 2. ẨN TÍNH NĂNG ĐẶT GIÁ NẾU LÀ SELLER HOẶC ADMIN
+        if (("SELLER".equalsIgnoreCase(userRole) || "ADMIN".equalsIgnoreCase(userRole)) && biddingSection != null) {
             biddingSection.setVisible(false);
-            biddingSection.setManaged(false); // Cắt bỏ hoàn toàn khoảng trống của VBox
+            biddingSection.setManaged(false);
         }
 
         // Kích hoạt đồng hồ đếm ngược

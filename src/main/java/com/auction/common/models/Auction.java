@@ -47,7 +47,7 @@ public class Auction implements Serializable {
 
     // Hàm đổi trạng thái sang RUNNING và bắt đầu đếm ngược
     public synchronized void startAuction() {
-        if (status == AuctionStatus.FINISHED || status == AuctionStatus.CANCELLED || status == AuctionStatus.PAID) {
+        if (status == AuctionStatus.FINISHED || status == AuctionStatus.CANCELED || status == AuctionStatus.PAID) {
             return;
         }
 
@@ -144,7 +144,7 @@ public class Auction implements Serializable {
                     + winningBid.getBidderId() + " với giá " + winningBid.getBidAmount());
         } else {
             System.out.println("Phiên " + auctionId + " kết thúc. Không có ai trả giá.");
-            this.status = AuctionStatus.CANCELLED; // Không ai mua thì hủy
+            this.status = AuctionStatus.CANCELED; // Không ai mua thì hủy
         }
 
         if (scheduler != null && !scheduler.isShutdown()) {
@@ -190,7 +190,7 @@ public class Auction implements Serializable {
     public synchronized void setStatus(AuctionStatus status) {
         this.status = status;
         // Nếu trạng thái mới là trạng thái kết thúc, chúng ta cần dừng scheduler
-        if (status == AuctionStatus.FINISHED || status == AuctionStatus.CANCELLED || status == AuctionStatus.PAID) {
+        if (status == AuctionStatus.FINISHED || status == AuctionStatus.CANCELED || status == AuctionStatus.PAID) {
             if (scheduler != null && !scheduler.isShutdown()) {
                 scheduler.shutdown();
                 System.out.println("[Auction] Đã dừng scheduler cho phiên ID: " + auctionId + " do trạng thái chuyển sang: " + status);

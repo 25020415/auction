@@ -221,7 +221,7 @@ public class MainDashboardController implements com.auction.client.network.Aucti
                             SocketClient.getInstance().getAuctionsByStatus(AuctionStatus.FINISHED);
                             break;
                         case "Đã hủy/Xóa":
-                            SocketClient.getInstance().getAuctionsByStatus(AuctionStatus.CANCELLED);
+                            SocketClient.getInstance().getAuctionsByStatus(AuctionStatus.CANCELED);
                             break;
                         case "Thanh toán thành công":
                             SocketClient.getInstance().getAuctionsByStatus(AuctionStatus.PAID);

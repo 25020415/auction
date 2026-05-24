@@ -294,6 +294,20 @@ public class SocketClient {
         }
     }
 
+    public void sendUnbanUserRequest(long userId) throws Exception {
+        try {
+            synchronized (out) {
+                out.writeObject("UNBAN_USER");
+                out.writeObject(Long.valueOf(userId));
+                out.reset();
+                out.flush();
+            }
+            System.out.println("[Client] Đã gửi yêu cầu UNBAN_USER cho ID: " + userId);
+        } catch (Exception e) {
+            System.err.println("Lỗi gửi yêu cầu mở khóa: " + e.getMessage());
+        }
+    }
+
     public void sendGetAllUsersRequest() throws Exception {
         connect(); // Đảm bảo kết nối sống
         if (out != null) {

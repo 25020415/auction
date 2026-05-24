@@ -57,10 +57,28 @@ public class UserManager {
         System.out.println("[UserManager] Đã khóa thành công tài khoản có ID: " + userId);
     }
 
+    public void unbanUser(User requester, long userId) throws Exception {
+        if (requester.getRole() != Role.ADMIN) {
+            throw new Exception("Bạn không có quyền mở khóa người dùng!");
+        }
+        // Gọi thẳng xuống DAO để update trạng thái thành ACTIVE
+        userDAO.updateUserStatus(userId, UserStatus.ACTIVE);
+        System.out.println("[UserManager] Đã mở khóa thành công tài khoản có ID: " + userId);
+    }
+
     public List<User> getAllUsers(User requester) throws Exception {
         if (requester.getRole() != Role.ADMIN) {
             throw new Exception("Bạn không có quyền xem danh sách người dùng!");
         }
-        return userDAO.getAllUsers();
+
+        // 1. Lấy toàn bộ danh sách từ Database
+        List<User> allUsers = userDAO.getAllUsers();
+
+        // 2. Lọc danh sách: Chỉ giữ lại những User KHÔNG PHẢI là ADMIN
+        List<User> filteredUsers = allUsers.stream()
+                .filter(user -> user.getRole() != Role.ADMIN)
+                .toList();
+
+        return filteredUsers;
     }
 }

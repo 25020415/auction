@@ -65,7 +65,7 @@ public class AuctionManager {
         if (auction==null){
             throw new Exception("Không tồn tại phiên đấu giá này");
         }
-        auctionDAO.updateAuctionStatus(auctionId, AuctionStatus.CANCELLED);
+        auctionDAO.updateAuctionStatus(auctionId, AuctionStatus.CANCELED);
         System.out.println("[AuctionManager] Đã xóa phiên đấu giá ID: " + auctionId);
     }
 
