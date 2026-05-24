@@ -3,8 +3,8 @@ package com.auction.common.models;
 public class Electronics extends Item {
     private int warrantyMonths;
 
-    public Electronics(String title, String description, double startPrice, long sellerId, int warrantyMonths) {
-        super(title, description, startPrice, sellerId);
+    public Electronics(String title, String description, int warrantyMonths) {
+        super(title, description);
         this.warrantyMonths = warrantyMonths;
     }
 
@@ -16,8 +16,12 @@ public class Electronics extends Item {
         this.warrantyMonths = warrantyMonths; 
     }
 
+    public String getType() {
+        return "ELECTRONICS";
+    }
+
     @Override
     public void printInfo() {
-        System.out.println("[Do Dien Tu] " + getTitle() + " - Gia: " + getStartPrice() + " - Nguoi ban ID: " + getSellerId() + " - Bao hanh: " + getWarrantyMonths() + " thang");
+        System.out.println("[Do Dien Tu] " + getTitle() + " - Gia: " + " - Bao hanh: " + getWarrantyMonths() + " thang");
     }
 }

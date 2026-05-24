@@ -1,6 +1,7 @@
 package com.auction.client.network;
 
 import com.auction.common.models.Auction;
+import com.auction.common.models.User;
 
 import java.util.List;
 
@@ -20,5 +21,7 @@ public interface AuctionEventListener {
     void onBidResponse(boolean success, String message);
 
     void onBidHistoryReceived(List<com.auction.common.models.BidTransaction> history);
+
+    void onUserListReceived(List<User> list);
 }
 

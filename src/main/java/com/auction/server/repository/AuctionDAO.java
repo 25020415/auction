@@ -1,6 +1,7 @@
 package com.auction.server.repository;
 
 import com.auction.common.models.*;
+import com.google.gson.Gson;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,26 +13,28 @@ public class AuctionDAO {
     }
 
     private AuctionDAO() {}
-
+    private static final Gson gson = new Gson();
     public static AuctionDAO getInstance() {
         return Holder.INSTANCE;
     }
 
     public void createAuction(Auction auction, Item item) throws Exception{
         // 1. Thêm 'start_time' vào chuỗi SQL và tăng số lượng dấu '?' lên 8
-        String sql="INSERT INTO auctions(title,type,description,start_price,current_price,seller_id,start_time,end_time,status) VALUES (?,?,?,?,?,?,?,?,?)";
+        String sql="INSERT INTO auctions(title,type,description,start_price,current_price,seller_id,start_time,end_time,status,extra_info) VALUES (?,?,?,?,?,?,?,?,?,?)";
 
         try (Connection conn=DBConnection.getConnection();
              PreparedStatement ps=conn.prepareStatement(sql,Statement.RETURN_GENERATED_KEYS)){
             ps.setString(1,item.getTitle());
             ps.setString(2, item.getClass().getSimpleName());
             ps.setString(3,item.getDescription());
-            ps.setDouble(4,item.getStartPrice());
+            ps.setDouble(4, auction.getStartPrice());
             ps.setDouble(5,auction.getCurrentHighestPrice());
             ps.setLong(6,auction.getSellerId());
             ps.setTimestamp(7, Timestamp.valueOf(auction.getStartTime()));
             ps.setTimestamp(8, Timestamp.valueOf(auction.getEndTime()));
             ps.setString(9, auction.getStatus().name());
+            String extraInfoJson = gson.toJson(item);
+            ps.setString(10, extraInfoJson);
 
             int query=ps.executeUpdate();
             if (query==0){
@@ -67,21 +70,21 @@ public class AuctionDAO {
         }
     }
 
-
-    public void deleteAuction(long auctionId) throws Exception {
-        String sql = "DELETE FROM auctions WHERE id = ?";
+    public void updateAuctionStatus(long auctionId, AuctionStatus status) throws Exception {
+        String sql = "UPDATE auctions SET status = ? WHERE id = ?";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, status.name());
+            ps.setLong(2, auctionId);
 
-            ps.setLong(1, auctionId);
-            int rows = ps.executeUpdate();
-            if (rows == 0) {
-                throw new Exception("Không tìm thấy phiên đấu giá để xóa: " + auctionId);
+            if (ps.executeUpdate() == 0) {
+                throw new Exception("Không tìm thấy phiên đấu giá để cập nhật trạng thái!");
             }
         } catch (SQLException e) {
-            throw new Exception("Lỗi khi xóa đấu giá: " + e.getMessage());
+            throw new Exception("Lỗi cập nhật trạng thái đấu giá: " + e.getMessage());
         }
     }
+
 
     public List<Auction> getAllRunningAuctions() throws Exception {
         List<Auction> runningAuctions = new ArrayList<>();
@@ -118,34 +121,34 @@ public class AuctionDAO {
         return null;
     }
 
-    private Auction mapResultSetToAuction(ResultSet rs) throws SQLException {
-        // 1. Tạo một đối tượng Auction trống
+    public Auction mapResultSetToAuction(ResultSet rs) throws SQLException {
+        // 1. Khởi tạo đối tượng Item (Sản phẩm)
+        String type = rs.getString("type");
+        // Vì chung 1 bảng, ta lấy thẳng các cột item_name, item_desc nằm trong bảng auctions
+        String title=rs.getString("title"); // Tên cột trong DB của em (ví dụ: title hoặc name)
+        String description=rs.getString("description"); // Tên cột mô tả trong DB của em
+        String extraInfo = rs.getString("extra_info");
+        Item item = ItemFactory.createItem(type, title, description, extraInfo);
+        // 2. Khởi tạo đối tượng Auction (Phiên đấu giá)
         Auction auction = new Auction();
-
-        // 2. Đọc dữ liệu từ Database (rs) và gắn vào đối tượng
         auction.setAuctionId(rs.getLong("id"));
-        auction.setTitle(rs.getString("title"));
-        auction.setDescription(rs.getString("description"));
-        auction.setType(rs.getString("type"));
+        auction.setItem(item); // Nạp đối tượng item vừa tạo ở trên vào phiên
         auction.setSellerId(rs.getLong("seller_id"));
-        auction.setCurrentHighestPrice(rs.getDouble("current_price"));
         auction.setStartPrice(rs.getDouble("start_price"));
+        auction.setCurrentHighestPrice(rs.getDouble("current_price"));
 
-        // 3. Chuyển đổi String từ DB ngược về Enum AuctionStatus
-        String statusStr = rs.getString("status");
-        if (statusStr != null) {
-            auction.setStatus(AuctionStatus.valueOf(statusStr));
+        // Chuyển đổi trạng thái Enum
+        auction.setStatus(AuctionStatus.valueOf(rs.getString("status")));
+
+        // Đọc dữ liệu thời gian thời gian thực
+        java.sql.Timestamp startTs = rs.getTimestamp("start_time");
+        if (startTs != null) {
+            auction.setStartTime(startTs.toLocalDateTime());
         }
 
-        // 4. Chuyển đổi từ java.sql.Timestamp (DB) sang java.time.LocalDateTime (Java)
-        Timestamp startTimestamp = rs.getTimestamp("start_time");
-        if (startTimestamp != null) {
-            auction.setStartTime(startTimestamp.toLocalDateTime());
-        }
-
-        Timestamp endTimestamp = rs.getTimestamp("end_time");
-        if (endTimestamp != null) {
-            auction.setEndTime(endTimestamp.toLocalDateTime());
+        java.sql.Timestamp endTs = rs.getTimestamp("end_time");
+        if (endTs != null) {
+            auction.setEndTime(endTs.toLocalDateTime());
         }
 
         return auction;
@@ -196,5 +199,41 @@ public class AuctionDAO {
         } catch (SQLException e) {
             throw new Exception("Lỗi cập nhật trạng thái DB: " + e.getMessage());
         }
+    }
+
+    public List<Auction> getAuctionsByStatus(AuctionStatus status) throws Exception {
+        List<Auction> auctionsList = new ArrayList<>();
+        String sql = "SELECT * FROM auctions WHERE status=? ORDER BY id ASC";
+
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, status.name());
+
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    auctionsList.add(mapResultSetToAuction(rs));
+                }
+            } catch (SQLException e) {
+                throw new Exception("Lỗi lấy danh sách đấu giá: " + e.getMessage());
+            }
+            return auctionsList;
+        }
+    }
+
+
+    public List<Auction> getAllAuctions() throws Exception {
+        List<Auction> allAuctionsList = new ArrayList<>();
+        String sql = "SELECT * FROM auctions ORDER BY id ASC";
+
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()){
+            while (rs.next()) {
+                allAuctionsList.add(mapResultSetToAuction(rs));
+            }
+        } catch (SQLException e) {
+            throw new Exception("Lỗi lấy danh sách đấu giá: " + e.getMessage());
+        }
+        return allAuctionsList;
     }
 }

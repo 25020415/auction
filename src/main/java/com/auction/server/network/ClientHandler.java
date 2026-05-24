@@ -1,5 +1,7 @@
 package com.auction.server.network;
 
+import com.auction.common.models.Auction;
+import com.auction.common.models.AuctionStatus;
 import com.auction.common.models.Item;
 import com.auction.server.service.AuctionService;
 import com.auction.server.service.AuthService;
@@ -9,6 +11,7 @@ import com.auction.server.service.UserManager;
 import java.io.*;
 import java.net.Socket;
 import java.net.SocketException;
+import java.util.List;
 
 public class ClientHandler implements Runnable {
     // mỗi clienthandler là 1 công nhân làm việc trên 1 thread riêng biệt
@@ -138,7 +141,7 @@ public class ClientHandler implements Runnable {
                         }
                         break;
 
-                    case "GET_ALL_AUCTIONS":
+                    case "GET_ALL_RUNNING_AUCTIONS":
                         synchronized (out) {
                             out.writeObject(auctionService.getAllRunningAuctions());
                             out.reset();
@@ -211,6 +214,80 @@ public class ClientHandler implements Runnable {
                         }
                         break;
 
+                    case "GET_ALL_AUCTIONS":
+                        synchronized (out) {
+                            List<Auction> allAuctions = auctionService.getAllAuctions();
+
+                            out.writeObject(allAuctions);
+                            out.reset();
+                            out.flush();
+                            System.out.println("[Server] Đã gửi toàn bộ " + (allAuctions != null ? allAuctions.size() : 0) + " phiên đấu giá cho Admin.");
+                        }
+                        break;
+
+                    case "GET_BY_STATUS":
+                        synchronized (out) {
+                            // Đọc thêm tham số trạng thái (String) mà Client gửi kèm sau tên lệnh
+                            AuctionStatus statusStr = (AuctionStatus) in.readObject();
+
+                            // Gọi Service lọc danh sách theo trạng thái truyền lên
+                            List<Auction> filteredAuctions = auctionService.getAuctionsByStatus(statusStr);
+
+                            out.writeObject(filteredAuctions);
+                            out.reset();
+                            out.flush();
+                            System.out.println("[Server] Admin lọc trạng thái [" + statusStr + "], tìm thấy: " + filteredAuctions.size());
+                        }
+                        break;
+
+                    case "BAN_USER":
+                        try {
+                            // 🌟 SỬA TẠI ĐÂY: Client gửi lên ID dạng Long, nên Server phải đọc vào dạng Long
+                            Object idObj = in.readObject();
+                            if (idObj instanceof Long) {
+                                long userIdToBan = (Long) idObj;
+                                System.out.println("[Server] Nhận lệnh BAN người dùng có ID: " + userIdToBan);
+
+                                // Gọi hàm xử lý cập nhật trạng thái trong UserManager
+                                userManager.banUser(authService.getCurrentUser(), userIdToBan);
+
+                                synchronized (out) {
+                                    // 1. Phản hồi chuỗi thành công về cho Client biết
+                                    out.writeObject("BAN_USER_SUCCESS"); // Đổi từ BAN_USERS_SUCCESS sang BAN_USER_SUCCESS cho đồng bộ
+                                    out.reset();
+                                    out.flush();
+
+                                    // 2. Lấy TOÀN BỘ User (Cả ACTIVE lẫn BANNED) gửi về để Client cập nhật giao diện
+                                    List<User> allUsers = userManager.getAllUsers(authService.getCurrentUser());
+                                    out.writeObject(allUsers);
+                                    out.reset();
+                                    out.flush();
+                                    System.out.println("[Server] Đã cập nhật trạng thái và gửi lại danh sách toàn bộ " + allUsers.size() + " người dùng.");
+                                }
+                            } else {
+                                System.err.println("[Server] Lỗi: Dữ liệu ID truyền lên không đúng kiểu Long! Kiểu thực tế: " + idObj.getClass().getName());
+                            }
+                        } catch (Exception e) {
+                            System.err.println("[Server] Lỗi xử lý BAN_USER: " + e.getMessage());
+                            e.printStackTrace();
+                            synchronized (out) {
+                                out.writeObject("BAN_USER_FAILED|" + e.getMessage());
+                                out.flush();
+                            }
+                        }
+                        break;
+
+                    case "GET_ALL_USERS":
+                        List<User> allUsers = userManager.getAllUsers(authService.getCurrentUser());
+
+                        // 2. Gửi trả mảng danh sách này về cho Client
+                        synchronized (out) {
+                            out.writeObject(allUsers);
+                            out.reset();
+                            out.flush();
+                        }
+                        System.out.println("[Server] Đã gửi danh sách " + allUsers.size() + " tài khoản cho Admin.");
+                        break;
                 }
                 out.flush();
                 }

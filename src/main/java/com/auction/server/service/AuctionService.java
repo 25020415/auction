@@ -15,6 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class AuctionService {
     private final AuctionDAO auctionDAO = AuctionDAO.getInstance();
     private final BidDAO bidDAO = BidDAO.getInstance();
+    private final AuctionManager auctionManager = AuctionManager.getInstance();
 
     // ======= BỘ NHỚ LƯU TRỮ AUTO-BID =======
     private static class AutoBidConfig {
@@ -41,6 +42,7 @@ public class AuctionService {
     public static AuctionService getInstance() {
         return Holder.INSTANCE;
     }
+
 
     /**
      * BẬT TÍNH NĂNG AUTO-BID CHO NGƯỜI DÙNG
@@ -70,7 +72,7 @@ public class AuctionService {
         autoBidsMap.get(auctionId).removeIf(config -> config.user.getId() == user.getId());
         autoBidsMap.get(auctionId).add(new AutoBidConfig(user, maxBid, increment));
 
-        System.out.println("[Auto-Bid] Đã bật cho " + user.getUserName() + " tại phiên " + auctionId);
+        System.out.println("[Auto-Bid] Đã bật cho " + user.getUsername() + " tại phiên " + auctionId);
         triggerAutoBids(auctionId);
     }
 
@@ -117,7 +119,7 @@ public class AuctionService {
             BidTransaction bid = new BidTransaction(user.getId(), amount);
             bidDAO.insertBid(auctionId, bid);
             auctionDAO.updateAuction(auction);
-            ClientManager.getInstance().broadcast("UPDATE_PRICE|" + auctionId + "|" + amount + "|" + user.getUserName());
+            ClientManager.getInstance().broadcast("UPDATE_PRICE|" + auctionId + "|" + amount + "|" + user.getUsername());
 
             triggerAutoBids(auctionId);
         } else {
@@ -157,7 +159,7 @@ public class AuctionService {
                         auctionDAO.updateAuction(auction);
 
                         // Thông báo lên giao diện (gắn thêm chữ [Auto] để phân biệt)
-                        ClientManager.getInstance().broadcast("UPDATE_PRICE|" + auctionId + "|" + nextBid + "|" + config.user.getUserName() + " [Auto]");
+                        ClientManager.getInstance().broadcast("UPDATE_PRICE|" + auctionId + "|" + nextBid + "|" + config.user.getUsername() + " [Auto]");
 
                         botHasBidded = true;
                         break; // Có bot vừa đặt giá -> Break để quay lại đầu vòng while, cập nhật giá mới nhất cho các bot khác nhảy vào tranh
@@ -173,7 +175,7 @@ public class AuctionService {
         if (user.getRole() != Role.SELLER && user.getRole() != Role.ADMIN) throw new Exception("Chỉ người bán hoặc Admin mới có quyền tạo phiên đấu giá.");
         Auction auction = new Auction(item, user.getId(), item.getItemId(), startPrice, startTime, endTime);
         auctionDAO.createAuction(auction, item);
-        AuctionManager.startAuction(auction.getAuctionId());
+        auctionManager.startAuction(auction.getAuctionId());
     }
 
     public void deleteAuction(User user, long auctionId) throws Exception {
@@ -181,7 +183,17 @@ public class AuctionService {
         Auction auction = auctionDAO.getAuctionById(auctionId);
         if (auction == null) throw new Exception("Phiên đấu giá không tồn tại.");
         if (user.getRole() != Role.ADMIN && user.getId() != auction.getSellerId()) throw new Exception("Bạn không có quyền hủy phiên đấu giá này.");
-        AuctionManager.removeAuction(auctionId);
+        if (auction.getStatus() == AuctionStatus.CANCELED) {
+            throw new Exception("Phiên đấu giá này đã bị hủy bỏ từ trước đó rồi!");
+        }
+        if (auction.getStatus() == AuctionStatus.FINISHED || auction.getStatus() == AuctionStatus.PAID) {
+            throw new Exception("Phiên đấu giá đã kết thúc thành công và chốt giao dịch, không thể xóa!");
+        }
+
+        if (auction.getStatus() == AuctionStatus.RUNNING && auction.getCurrentHighestPrice() > auction.getStartPrice()) {
+            throw new Exception("Phiên đấu giá đang diễn ra và đã có người tham gia trả giá, không thể hủy ngang!");
+        }
+        auctionManager.deleteAuction(auctionId);
     }
 
     public List<Auction> getAllRunningAuctions() throws Exception {
@@ -202,6 +214,14 @@ public class AuctionService {
             }
         }
         return auctions;
+    }
+
+    public List<Auction> getAuctionsByStatus(AuctionStatus status) throws Exception {
+        return auctionDAO.getAuctionsByStatus(status);
+    }
+
+    public List<Auction> getAllAuctions() throws Exception {
+        return auctionDAO.getAllAuctions();
     }
 
     public List<Auction> getAuctionsBySeller(long sellerId) throws Exception { return auctionDAO.getAuctionsBySellerId(sellerId); }

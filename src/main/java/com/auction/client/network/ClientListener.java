@@ -42,7 +42,28 @@ public class ClientListener implements Runnable {
                 } else if (obj instanceof User) {
                     Platform.runLater(() -> listener.onLoginResponse(true, obj));
                 } else if (obj instanceof List) {
-                    Platform.runLater(() -> listener.onAuctionListReceived((List) obj));
+                    List<?> list = (List<?>) obj;
+                    if (!list.isEmpty()) {
+                        Object firstElement = list.get(0);
+
+                        // 1. Nếu phần tử đầu tiên là dòng dữ liệu User
+                        if (firstElement instanceof com.auction.common.models.User) {
+                            System.out.println("[ClientListener] Đang chuyển tiếp danh sách " + list.size() + " Người dùng tới giao diện.");
+                            Platform.runLater(() -> listener.onUserListReceived((List<com.auction.common.models.User>) list));
+                        }
+                        // 2. Nếu phần tử đầu tiên là dòng dữ liệu Auction
+                        else if (firstElement instanceof com.auction.common.models.Auction) {
+                            System.out.println("[ClientListener] Đang chuyển tiếp danh sách " + list.size() + " Phiên đấu giá tới giao diện.");
+                            Platform.runLater(() -> listener.onAuctionListReceived((List) list));
+                        }
+                        // 3. (Tùy chọn) Nếu hệ thống có thêm lịch sử đặt giá
+                        else if (firstElement instanceof com.auction.common.models.BidTransaction) {
+                            Platform.runLater(() -> listener.onBidHistoryReceived((List<com.auction.common.models.BidTransaction>) list));
+                        }
+                    } else {
+                        // Nếu danh sách rỗng hoàn toàn, cứ đẩy tạm về danh sách đấu giá để clear bảng
+                        Platform.runLater(() -> listener.onAuctionListReceived((List) list));
+                    }
                 } else {
                     System.out.println("[ClientListener] Nhận object không xác định: " + obj.getClass());
                 }
@@ -182,6 +203,26 @@ public class ClientListener implements Runnable {
                     alert.setHeaderText(null);
                     alert.setContentText("Không thể cập nhật trạng thái!");
                     alert.show();
+                });
+                break;
+
+            case "BAN_USER_SUCCESS":
+                Platform.runLater(() -> {
+                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION);
+                    alert.setTitle("Thành công");
+                    alert.setHeaderText(null);
+                    alert.setContentText("Đã khóa tài khoản thành công!");
+                    alert.showAndWait();
+                });
+                break;
+
+            case "BAN_USER_FAILED":
+                String errReason = parts.length > 1 ? parts[1] : "Lỗi không xác định";
+                Platform.runLater(() -> {
+                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
+                    alert.setTitle("Thất bại");
+                    alert.setContentText("Không thể khóa tài khoản: " + errReason);
+                    alert.showAndWait();
                 });
                 break;
 

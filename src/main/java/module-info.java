@@ -4,7 +4,8 @@ module com.auction.auction {
     requires javafx.fxml;
     requires javafx.graphics; // Cần thiết để chạy Application
     requires java.sql;
-    requires mysql.connector.j; // Đảm bảo JDBC có thể kết nối MySQL
+    requires mysql.connector.j;
+    requires com.google.gson; // Đảm bảo JDBC có thể kết nối MySQL
 
     // --- Mở quyền Reflection cho JavaFX (FXML và Property) ---
     // Mở cho FXML để các Controller hoạt động
@@ -14,7 +15,7 @@ module com.auction.auction {
     opens com.auction.test to javafx.fxml;
 
     // Mở Model cho javafx.base để hiển thị dữ liệu lên TableView
-    opens com.auction.common.models to javafx.base;
+    opens com.auction.common.models to javafx.base, com.google.gson;
 
     // --- Xuất các package để các module khác có thể sử dụng ---
     exports com.auction.client.ui;

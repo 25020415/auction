@@ -106,11 +106,11 @@ public class SocketClient {
         connect();
         User newUser;
         if (role.equals("BIDDER")) {
-            newUser = new Bidder(0, username, password);
+            newUser = new Bidder(0, username, password, UserStatus.ACTIVE);
         } else if (role.equals("SELLER")) {
-            newUser = new Seller(0, username, password);
+            newUser = new Seller(0, username, password, UserStatus.ACTIVE);
         } else{
-            newUser = new Admin(0, username, password);
+            newUser = new Admin(0, username, password, UserStatus.ACTIVE);
         }
 
         out.writeObject("REGISTER");
@@ -136,7 +136,7 @@ public class SocketClient {
     }
 
     public void getAllRunningAuctions() throws Exception {
-        out.writeObject("GET_ALL_AUCTIONS");
+        out.writeObject("GET_ALL_RUNNING_AUCTIONS");
         out.flush();
     }
 
@@ -249,4 +249,57 @@ public class SocketClient {
         }
     }
 
+    public void getAuctionsByStatus(AuctionStatus status) throws Exception {
+        connect(); // 🌟 Bảo đảm kết nối luôn sống
+        if (status == null) {
+            System.err.println("[Client] Trạng thái truyền vào bị null!");
+            return;
+        }
+        if (out != null) {
+            out.writeObject("GET_BY_STATUS"); // Gửi lệnh trước
+            out.writeObject(status.name());    // Gửi tham số sau
+            out.flush();
+            System.out.println("[Client] Đã gửi lệnh GET_BY_STATUS: " + status.name());
+        }
+    }
+
+    // 2. Hàm lấy toàn bộ danh sách đấu giá
+    public void getAllAuctions() throws Exception {
+        connect(); // 🌟 Bảo đảm kết nối luôn sống
+        if (out != null) {
+            out.writeObject("GET_ALL_AUCTIONS");
+            out.flush();
+            System.out.println("[Client] Đã gửi yêu cầu lấy toàn bộ danh sách phiên (Admin)");
+        } else {
+            System.err.println("[Client] Lỗi: Chưa kết nối đến Server (out là null)");
+        }
+    }
+    /**
+     * Gửi yêu cầu khóa tài khoản người dùng lên Server (Dạng Object Stream)
+     */
+    public void sendBanUserRequest(long userId) throws Exception {
+        try {
+            synchronized (out) {
+                // 🌟 Bước 1: Gửi chuỗi lệnh để Server nhảy vào đúng switch-case
+                out.writeObject("BAN_USER");
+
+                // 🌟 Bước 2: Gửi dữ liệu đi sau dưới dạng Object
+                out.writeObject(Long.valueOf(userId));
+                out.reset();
+                out.flush();
+            }
+            System.out.println("[Client] Đã gửi yêu cầu BAN_USER cho ID: " + userId);
+        } catch (Exception e) {
+            System.err.println("Lỗi gửi yêu cầu khóa: " + e.getMessage());
+        }
+    }
+
+    public void sendGetAllUsersRequest() throws Exception {
+        connect(); // Đảm bảo kết nối sống
+        if (out != null) {
+            out.writeObject("GET_ALL_USERS");
+            out.flush();
+            System.out.println("[Client] Đã gửi yêu cầu lấy danh sách người dùng lên Server.");
+        }
+    }
 }

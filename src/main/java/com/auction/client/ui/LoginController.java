@@ -15,7 +15,7 @@ import javafx.stage.Stage;
 
 import java.util.List;
 
-public class Controller implements AuctionEventListener {
+public class LoginController implements AuctionEventListener {
     @FXML private TextField txtUser;
     @FXML private PasswordField txtPass;
     @FXML private ComboBox<String> cbRole;
@@ -240,4 +240,7 @@ public class Controller implements AuctionEventListener {
 
     @Override
     public void onBidHistoryReceived(List<BidTransaction> history) {}
+
+    @Override
+    public void onUserListReceived(List<User> list) {}
 }

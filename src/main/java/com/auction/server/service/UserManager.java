@@ -1,8 +1,12 @@
 package com.auction.server.service;
 
 
+import com.auction.common.models.Role;
 import com.auction.common.models.User;
+import com.auction.common.models.UserStatus;
 import com.auction.server.repository.UserDAO;
+
+import java.util.List;
 
 public class UserManager {
     // Singleton
@@ -23,12 +27,12 @@ public class UserManager {
 
     //ĐĂNG KÝ
     public void register(User user) throws Exception {
-        if (user==null || user.getUserName() == null || user.getUserName().isEmpty()
-        || user.getPassWord()==null || user.getPassWord().isEmpty()){
+        if (user==null || user.getUsername() == null || user.getUsername().isEmpty()
+        || user.getPassword()==null || user.getPassword().isEmpty()){
             throw new Exception (" Thông tin không được để trống!");
         }
         userDAO.register(user);
-        System.out.println("[UserManager] Đã đăng ký thành công người dùng: " + user.getUserName());
+        System.out.println("[UserManager] Đã đăng ký thành công người dùng: " + user.getUsername());
     }
 
     public User login (String name, String pass) throws Exception{
@@ -38,5 +42,25 @@ public class UserManager {
         User user=userDAO.login(name,pass);
         System.out.println("[UserManager] Người dùng " + name + " đã đăng nhập thành công.");
         return user;
+    }
+
+    public void banUser(User requester, long userId) throws Exception {
+        if (requester.getRole() != Role.ADMIN) {
+            throw new Exception("Bạn không có quyền khóa người dùng!");
+        }
+        if (requester.getId() == userId) {
+            throw new Exception("Bạn không thể tự khóa tài khoản của chính mình!");
+        }
+
+        // Thực hiện gọi thẳng xuống DAO để update trạng thái theo ID
+        userDAO.updateUserStatus(userId, UserStatus.BANNED);
+        System.out.println("[UserManager] Đã khóa thành công tài khoản có ID: " + userId);
+    }
+
+    public List<User> getAllUsers(User requester) throws Exception {
+        if (requester.getRole() != Role.ADMIN) {
+            throw new Exception("Bạn không có quyền xem danh sách người dùng!");
+        }
+        return userDAO.getAllUsers();
     }
 }

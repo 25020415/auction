@@ -1,7 +1,10 @@
 package com.auction.client.ui;
 
 import com.auction.client.network.SocketClient;
+import com.auction.common.models.Art;
+import com.auction.common.models.Electronics;
 import com.auction.common.models.Item;
+import com.auction.common.models.Vehicle;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.chart.LineChart;
@@ -28,6 +31,9 @@ public class AuctionRoomController {
     private double currentHighestPrice = 0;
     private SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm:ss");
     private boolean isAutoBidEnabled = false;
+    @FXML private Label lblItemType;
+    @FXML private Label lblWarranty, lblArtist, lblEngine;
+    @FXML private javafx.scene.layout.HBox boxElectronics, boxArt, boxVehicle;
 
     @FXML
     public void initialize() {
@@ -44,13 +50,42 @@ public class AuctionRoomController {
         this.currentAuctionId = auction.getAuctionId();
         this.currentHighestPrice = auction.getCurrentHighestPrice();
 
-        lblItemTitle.setText(auction.getTitle());
+        Item item = auction.getItem();
+        lblItemTitle.setText(item.getTitle());
         if (lblItemDesc != null) {
-            lblItemDesc.setText(auction.getDescription() != null ? auction.getDescription() : "Không có mô tả.");
+            lblItemDesc.setText(auction.getItem().getDescription() != null ? auction.getItem().getDescription() : "Không có mô tả.");
+        }
+
+        String type = item.getType(); // Lấy loại sản phẩm (Art, Electronics, Vehicle)
+        lblItemType.setText(type != null ? type.toUpperCase() : "CHƯA PHÂN LOẠI");
+
+        // Ẩn toàn bộ các ô đặc thù trước khi kiểm tra
+        if(boxElectronics != null) { boxElectronics.setVisible(false); boxElectronics.setManaged(false); }
+        if(boxArt != null)         { boxArt.setVisible(false);         boxArt.setManaged(false); }
+        if(boxVehicle != null)     { boxVehicle.setVisible(false);     boxVehicle.setManaged(false); }
+
+        // Kiểm tra instance hoặc ép kiểu để lấy thông tin chi tiết từ Object
+        if (type != null && "ELECTRONICS".equalsIgnoreCase(type)) {
+            Electronics elec = (com.auction.common.models.Electronics) item;
+            boxElectronics.setVisible(true);
+            boxElectronics.setManaged(true);
+            lblWarranty.setText(elec.getWarrantyMonths() + " tháng");
+
+        } else if (type != null && "ART".equalsIgnoreCase(type)){
+            Art art = (com.auction.common.models.Art) item;
+            boxArt.setVisible(true);
+            boxArt.setManaged(true);
+            lblArtist.setText(art.getArtistName());
+
+        } else if (type != null && "VEHICLE".equalsIgnoreCase(type))  {
+            Vehicle veh = (com.auction.common.models.Vehicle) item;
+            boxVehicle.setVisible(true);
+            boxVehicle.setManaged(true);
+            lblEngine.setText(veh.getBrand());
         }
 
         // 1. SỬA LỖI HIỂN THỊ CHỮ "SYSTEM" VÀ LỊCH SỬ BAN ĐẦU
-        String leaderName = "Chưa có người đặt";
+        String leaderName = "Giá khởi điểm";
         if (auction.getWinningBid() != null) {
             leaderName = "Bidder ID: " + auction.getWinningBid().getBidderId();
         }
