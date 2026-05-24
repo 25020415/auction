@@ -2,23 +2,34 @@ package com.auction.server.service;
 
 import com.auction.common.models.Auction;
 import com.auction.common.models.AuctionStatus;
-import com.auction.common.models.User;
 import com.auction.server.network.ClientManager;
 import com.auction.server.repository.AuctionDAO;
+import com.auction.server.repository.BidDAO;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.logging.Logger;
 
 
 public class AuctionManager {
     private static final AuctionDAO auctionDAO = AuctionDAO.getInstance();
 
-    public static void initialize() {
+    private static final Logger logger = Logger.getLogger(AuctionManager.class.getName());
+
+    // Singleton - Holder pattern (thread-safe, lazy)
+    private static class Holder {
+        private static final AuctionManager INSTANCE = new AuctionManager();
+    }
+    public static AuctionManager getInstance() {
+        return Holder.INSTANCE;
+    }
+
+    public void initialize() {
         System.out.println("[AuctionManager] Đang khởi tạo và nạp các phiên đấu giá...");
         loadPendingAuctions();
     }
 
-    public static void startAuction(long auctionId) throws Exception{
+    public void startAuction(long auctionId) throws Exception{
         Auction auction = auctionDAO.getAuctionById(auctionId);
         if (auction==null){
             throw new Exception("Không tìm thấy phiên đấu giá để bắt đầu!");
@@ -28,7 +39,7 @@ public class AuctionManager {
         System.out.println("[AuctionManager] Đã bắt đầu phiên: " + auctionId);
     }
 
-    public static void loadPendingAuctions(){
+    public void loadPendingAuctions(){
         try {
             List<Auction> activeAuctions = auctionDAO.getAllRunningAuctions();
             for (Auction a : activeAuctions) {
@@ -49,7 +60,7 @@ public class AuctionManager {
         }
     }
 
-    public static void removeAuction(long auctionId) throws Exception {
+    public void deleteAuction(long auctionId) throws Exception {
         Auction  auction = auctionDAO.getAuctionById(auctionId);
         if (auction==null){
             throw new Exception("Không tồn tại phiên đấu giá này");

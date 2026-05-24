@@ -5,20 +5,16 @@ import java.io.Serializable;
 public abstract class Item implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    private long id;
-    protected String title;
-    protected String description;
-    protected double startPrice;
-    protected long sellerId;
-    protected double currentPrice; 
+    private long itemId;
+    private String title;
+    private String description;
 
-    public Item(String title, String description, double startPrice, long sellerId) {
+    public Item(String title, String description) {
         this.title = title;
         this.description = description;
-        this.startPrice = startPrice;
-        this.sellerId = sellerId;
-        this.currentPrice = startPrice; 
     }
+
+    public abstract String getType();
 
     public String getTitle() { 
         return title; 
@@ -28,21 +24,9 @@ public abstract class Item implements Serializable {
         return description; 
     }
 
-    public double getStartPrice() { 
-        return startPrice; 
-    }
+    public long getItemId() { return itemId;}
 
-    public long getSellerId() { 
-        return sellerId; 
-    }
-
-    public double getCurrentPrice() { 
-        return currentPrice; 
-    }
-
-    public long getItemId() { return id;}
-
-    public void setItemId(long id) { this.id = id; }
+    public void setItemId(long id) { this.itemId = id; }
 
     public void setTitle(String title) { 
         this.title = title; 
@@ -50,18 +34,6 @@ public abstract class Item implements Serializable {
 
     public void setDescription(String description) { 
         this.description = description; 
-    }
-
-    public void setStartPrice(double startPrice) { 
-        this.startPrice = startPrice; 
-    }
-
-    public void setSellerId(long sellerId) { 
-        this.sellerId = sellerId; 
-    }
-
-    public void setCurrentPrice(double currentPrice) { 
-        this.currentPrice = currentPrice; 
     }
 
     public abstract void printInfo();

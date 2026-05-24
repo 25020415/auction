@@ -6,24 +6,27 @@ public abstract class User implements Serializable {
     // Serializable cho phép object User gửi qua network, lưu file, truyền giữa client-server
     // client -> gửi user -> server
     private long id;
-    private String userName;
-    private String passWord;
+    private String username;
+    private String password;
     private static final long serialVersionUID = 1L;
-    protected Role role;
+    private Role role;
+    private UserStatus status;
 
     public User(){};
 
-    public User(long i,String u, String p, Role r) {
-        id=i;
-        userName = u;
-        passWord = p;
-        role=r;
+    public User(long id, String username, String password, Role role, UserStatus status) {
+        this.id = id;
+        this.username = username;
+        this.password = password;
+        this.role = role;
+        this.status = status;
     }
 
-    public String getUserName() { return userName; }
-    public String getPassWord() { return passWord; }
+    public String getUsername() { return username; }
+    public String getPassword() { return password; }
     public long getId() { return id; }
     public Role getRole() { return role; }
+    public UserStatus getStatus() { return status; }
 
     public void setUserName(String u) { userName = u; }
     public void setPassWord(String p) { passWord = p; }

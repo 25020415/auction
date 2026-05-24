@@ -10,7 +10,7 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 
-<VBox alignment="CENTER" prefWidth="311.55555555555554" spacing="15" style="-fx-background-color:#d3dedd;" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.auction.client.ui.Controller">
+<VBox alignment="CENTER" prefWidth="311.55555555555554" spacing="15" style="-fx-background-color:#d3dedd;" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.auction.client.ui.LoginController">
 
     <padding>
         <Insets bottom="20" left="40" right="40" top="20" />

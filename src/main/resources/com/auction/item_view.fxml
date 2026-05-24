@@ -4,6 +4,7 @@
 <?import javafx.scene.control.*?>
 <?import javafx.geometry.Insets?>
 
+<?import javafx.scene.layout.StackPane?>
 <VBox spacing="15" alignment="CENTER" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.auction.client.ui.ItemController">
     <padding>
         <Insets top="20" right="20" bottom="20" left="20"/>
@@ -11,12 +12,24 @@
 
     <Label text="THÊM SẢN PHẨM ĐẤU GIÁ" style="-fx-font-size: 18px; -fx-font-weight: bold;"/>
 
-    <ComboBox fx:id="cbType" promptText="Chọn loại sản phẩm (Art/ Electronics/ Vehicle)" prefWidth="300"/>
+    <ComboBox fx:id="cbType" promptText="Chọn loại sản phẩm (ART/ ELECTRONICS/ VEHICLE)" prefWidth="300" onAction="#handleTypeChange"/>
     <TextField fx:id="txtTitle" promptText="Tên sản phẩm"/>
     <TextField fx:id="txtDescription" promptText="Mô tả"/>
+    <StackPane prefWidth="300">
+        <VBox fx:id="paneElectronics" spacing="10" visible="false" managed="false">
+            <TextField fx:id="txtWarrantyMonths" promptText="Số tháng bảo hành (Số nguyên, ví dụ: 12)"/>
+        </VBox>
+
+        <VBox fx:id="paneArt" spacing="10" visible="false" managed="false">
+            <TextField fx:id="txtArtistName" promptText="Tên họa sĩ / Tác giả"/>
+        </VBox>
+
+        <VBox fx:id="paneVehicle" spacing="10" visible="false" managed="false">
+            <TextField fx:id="txtEngineType" promptText="Thương hiệu (Ví dụ: Toyota, Honda)"/>
+        </VBox>
+    </StackPane>
     <TextField fx:id="txtStartPrice" promptText="Giá khởi điểm (Phải là Số)"/>
     <TextField fx:id="txtSellerId" promptText="ID Người bán (Phải là Số)"/>
-    <TextField fx:id="txtExtraInfo" promptText="Thông tin thêm (Tác giả / Tháng bảo hành / Hãng)"/>
     <TextField fx:id="txtStartTime" promptText="Thời gian bắt đầu (VD: 2026-05-20 08:00)"/>
     <TextField fx:id="txtDuration" promptText="Thời gian đấu giá (phút)"/>
 

@@ -2,6 +2,7 @@ package com.auction.client.ui;
 
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
+import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import com.auction.common.models.Item;
@@ -23,10 +24,38 @@ public class ItemController {
     @FXML private TextField txtStartTime;
     @FXML private TextField txtDuration;
     @FXML private Label lblStatus;
+    // Khai báo các VBox vùng Extra độc lập
+    @FXML private VBox paneElectronics;
+    @FXML private VBox paneArt;
+    @FXML private VBox paneVehicle;
+
+    // Khai báo các ô nhập liệu Extra cụ thể
+    @FXML private TextField txtWarrantyMonths;
+    @FXML private TextField txtArtistName;
+    @FXML private TextField txtEngineType;
 
     @FXML
     public void initialize() {
-        cbType.getItems().addAll("Art", "Electronics", "Vehicle");
+        cbType.getItems().addAll("ART", "ELECTRONICS", "VEHICLE");
+    }
+
+    @FXML
+    public void handleTypeChange() {
+        String type = cbType.getValue();
+
+        // Ẩn tất cả trước
+        paneElectronics.setVisible(false); paneElectronics.setManaged(false);
+        paneArt.setVisible(false);         paneArt.setManaged(false);
+        paneVehicle.setVisible(false);     paneVehicle.setManaged(false);
+
+        // Bật vùng tương ứng
+        if ("ELECTRONICS".equalsIgnoreCase(type)) {
+            paneElectronics.setVisible(true); paneElectronics.setManaged(true);
+        } else if ("ART".equalsIgnoreCase(type)) {
+            paneArt.setVisible(true);         paneArt.setManaged(true);
+        } else if ("VEHICLE".equalsIgnoreCase(type)) {
+            paneVehicle.setVisible(true);     paneVehicle.setManaged(true);
+        }
     }
 
     @FXML
@@ -43,12 +72,10 @@ public class ItemController {
                 lblStatus.setTextFill(Color.RED);
                 return;
             }
-
             String title = txtTitle.getText();
             String desc = txtDescription.getText();
             double price = Double.parseDouble(txtStartPrice.getText());
             long sellerId = Long.parseLong(txtSellerId.getText());
-            String extra = txtExtraInfo.getText();
 
             DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
             LocalDateTime startTime = LocalDateTime.parse(txtStartTime.getText(), formatter);
@@ -61,8 +88,18 @@ public class ItemController {
 
             long durationMinutes = Long.parseLong(txtDuration.getText());
             LocalDateTime endTime = startTime.plusMinutes(durationMinutes);
+            String extraInfo="";
+            if ("ELECTRONICS".equalsIgnoreCase(type)) {                int warranty = Integer.parseInt(txtWarrantyMonths.getText().trim());
+                extraInfo  = "{\"warrantyMonths\":" + warranty + "}";
+            } else if ("ART".equalsIgnoreCase(type)) {
+                String artist = txtArtistName.getText().trim();
+                extraInfo = "{\"artistName\":\"" + artist + "\"}";
+            } else if ("VEHICLE".equalsIgnoreCase(type)) {
+                String engine = txtEngineType.getText().trim();
+                extraInfo = "{\"engineType\":\"" + engine + "\"}";
+            }
 
-            Item myItem = ItemFactory.createItem(type, title, desc, price, sellerId, extra);
+            Item myItem = ItemFactory.createItem(type, title, desc, extraInfo );
 
             lblStatus.setText("Đang gửi...");
             lblStatus.setTextFill(Color.BLACK);
