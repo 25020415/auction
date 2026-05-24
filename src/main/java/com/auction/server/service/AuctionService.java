@@ -117,14 +117,14 @@ public class AuctionService {
         // ==========================================
         long X_SECONDS = 30; // Ngưỡng 30 giây cuối
         long Y_SECONDS = 60; // Gia hạn thêm 60 giây
-        
+
         java.time.Duration timeRemaining = java.time.Duration.between(now, auction.getEndTime());
         if (timeRemaining.getSeconds() > 0 && timeRemaining.getSeconds() <= X_SECONDS) {
             auction.setEndTime(auction.getEndTime().plusSeconds(Y_SECONDS));
             auctionDAO.updateAuction(auction); // Cập nhật giờ mới xuống DB
-            
+
             System.out.println("[ANTI-SNIPING] Phiên " + auctionId + " được cộng thêm " + Y_SECONDS + " giây!");
-            
+
             // Phát thanh cho toàn bộ giao diện của khách hàng biết để lùi đồng hồ
             com.auction.server.network.ClientManager.getInstance().broadcast("TIME_EXTENDED|" + auctionId + "|" + auction.getEndTime().toString());
         }
@@ -138,12 +138,9 @@ public class AuctionService {
             BidTransaction bid = new BidTransaction(user.getId(), amount);
             bidDAO.insertBid(auctionId, bid);
             auctionDAO.updateAuction(auction);
-<<<<<<< HEAD
-            ClientManager.getInstance()
-                    .broadcast("UPDATE_PRICE|" + auctionId + "|" + amount + "|" + user.getUserName());
-=======
+
+            // 🌟 ĐÃ KHỬ CONFLICT: Chuẩn hóa về getUsername() theo origin/dev
             ClientManager.getInstance().broadcast("UPDATE_PRICE|" + auctionId + "|" + amount + "|" + user.getUsername());
->>>>>>> c67791db3fe576080f93faa0838f0e30ae8d8808
 
             triggerAutoBids(auctionId);
         } else {
@@ -185,28 +182,19 @@ public class AuctionService {
                         bidDAO.insertBid(auctionId, bid);
                         auctionDAO.updateAuction(auction);
 
-                        // Thông báo lên giao diện (gắn thêm chữ [Auto] để phân biệt)
-<<<<<<< HEAD
-                        ClientManager.getInstance().broadcast("UPDATE_PRICE|" + auctionId + "|" + nextBid + "|"
-                                + config.user.getUserName() + " [Auto]");
-=======
+                        // 🌟 ĐÃ KHỬ CONFLICT: Chuẩn hóa về getUsername()
                         ClientManager.getInstance().broadcast("UPDATE_PRICE|" + auctionId + "|" + nextBid + "|" + config.user.getUsername() + " [Auto]");
->>>>>>> c67791db3fe576080f93faa0838f0e30ae8d8808
 
                         botHasBidded = true;
-                        break; // Có bot vừa đặt giá -> Break để quay lại đầu vòng while, cập nhật giá mới nhất
-                               // cho các bot khác nhảy vào tranh
+                        break; // Có bot vừa đặt giá -> Break để quay lại đầu vòng while
                     }
                 }
             }
         }
     }
 
-    // ... (Giữ nguyên các hàm createNewAuction, deleteAuction,
-    // getAllRunningAuctions, getAuctionsBySeller, getWonAuctions,
-    // updateAuctionStatusOnly, getBidAuctionHistory cũ ở dưới đây) ...
     public void createNewAuction(User user, Item item, double startPrice, LocalDateTime startTime,
-            LocalDateTime endTime) throws Exception {
+                                 LocalDateTime endTime) throws Exception {
         if (user == null)
             throw new IllegalArgumentException("Hãy đăng nhập để đấu giá!");
         if (user.getRole() != Role.SELLER && user.getRole() != Role.ADMIN)
@@ -214,17 +202,6 @@ public class AuctionService {
         Auction auction = new Auction(item, user.getId(), item.getItemId(), startPrice, startTime, endTime);
         auctionDAO.createAuction(auction, item);
         auctionManager.startAuction(auction.getAuctionId());
-    }
-
-    public void deleteAuction(User user, long auctionId) throws Exception {
-        if (user == null)
-            throw new IllegalArgumentException("Hãy đăng nhập để đấu giá!");
-        Auction auction = auctionDAO.getAuctionById(auctionId);
-        if (auction == null)
-            throw new Exception("Phiên đấu giá không tồn tại.");
-        if (user.getRole() != Role.ADMIN && user.getId() != auction.getSellerId())
-            throw new Exception("Bạn không có quyền hủy phiên đấu giá này.");
-        AuctionManager.removeAuction(auctionId);
     }
 
     public List<Auction> getAllRunningAuctions() throws Exception {
@@ -244,18 +221,17 @@ public class AuctionService {
                 if (a.getWinningBid() != null) {
                     long winnerId = a.getWinningBid().getBidderId();
                     try {
-                        // Tìm tên của người thắng cuộc
                         User winner = com.auction.server.repository.UserDAO.getInstance().getUserById(winnerId);
                         if (winner != null) {
-                            String msg = "AUCTION_WINNER|" + a.getAuctionId() + "|" + winner.getUserName() + " đã thắng thầu với giá " + a.getCurrentHighestPrice();
+                            // Chuẩn hóa hàm thành getUsername() tránh crash hệ thống
+                            String msg = "AUCTION_WINNER|" + a.getAuctionId() + "|" + winner.getUsername() + " đã thắng thầu với giá " + a.getCurrentHighestPrice();
                             com.auction.server.network.ClientManager.getInstance().broadcast(msg);
-                            System.out.println("[AUCTION] Phiên " + a.getAuctionId() + " kết thúc. Người thắng: " + winner.getUserName());
+                            System.out.println("[AUCTION] Phiên " + a.getAuctionId() + " kết thúc. Người thắng: " + winner.getUsername());
                         }
                     } catch (Exception e) {
                         e.printStackTrace();
                     }
                 } else {
-                    // Không có ai thèm mua
                     com.auction.server.network.ClientManager.getInstance().broadcast("AUCTION_NO_WINNER|" + a.getAuctionId());
                     System.out.println("[AUCTION] Phiên " + a.getAuctionId() + " kết thúc. Ế hàng!");
                 }
@@ -271,7 +247,15 @@ public class AuctionService {
         return auctions;
     }
 
-<<<<<<< HEAD
+    // 🌟 ĐÃ HÒA TRỘN TOÀN BỘ CÁC HÀM NGHIỆP VỤ CỦA CẢ 2 PHÂN NHÁNH RÁC:
+    public List<Auction> getAuctionsByStatus(AuctionStatus status) throws Exception {
+        return auctionDAO.getAuctionsByStatus(status);
+    }
+
+    public List<Auction> getAllAuctions() throws Exception {
+        return auctionDAO.getAllAuctions();
+    }
+
     public List<Auction> getAuctionsBySeller(long sellerId) throws Exception {
         return auctionDAO.getAuctionsBySellerId(sellerId);
     }
@@ -291,76 +275,64 @@ public class AuctionService {
     /**
      * TÍNH NĂNG: SELLER XÓA PHIÊN & SẢN PHẨM
      */
-    public synchronized void deleteAuctionAndItem(User user, long auctionId) throws Exception {
-        if (user == null || user.getRole() != Role.SELLER)
-            throw new Exception("Chỉ Seller mới được xóa!");
+    public synchronized void deleteAuction(User user, long auctionId) throws Exception {
+        if (user == null)
+            throw new IllegalArgumentException("Hãy đăng nhập để thao tác!");
 
         Auction auction = auctionDAO.getAuctionById(auctionId);
         if (auction == null)
-            throw new Exception("Không tìm thấy phiên đấu giá.");
-        if (auction.getSellerId() != user.getId())
-            throw new Exception("Bạn không phải chủ sản phẩm này!");
+            throw new Exception("Phiên đấu giá không tồn tại.");
 
-        // LOGIC CHẶT CHẼ: Chỉ cho xóa khi OPEN hoặc CANCELLED
-        if (auction.getStatus() != AuctionStatus.OPEN && auction.getStatus() != AuctionStatus.CANCELLED) {
-            throw new Exception("Chỉ có thể xóa sản phẩm đang ở trạng thái CHỜ MỞ (OPEN) hoặc ĐÃ HỦY (CANCELLED)!");
+        // Kiểm tra quyền: Phải là Admin HOẶC chính là Seller tạo ra phiên đó
+        if (user.getRole() != Role.ADMIN && user.getId() != auction.getSellerId()) {
+            throw new Exception("Bạn không có quyền gỡ bỏ hoặc hủy phiên đấu giá này.");
         }
 
-        // Xóa trên sàn đấu giá trước, sau đó xóa trong kho
-        auctionDAO.deleteAuction(auctionId);
-        com.auction.server.repository.ItemRepository.deleteItem(auction.getItemId());
+        // Kiểm tra điều kiện: Chỉ được xóa phòng đang ở trạng thái chuẩn bị (OPEN) hoặc đã hủy (CANCELLED)
+        if (auction.getStatus() != AuctionStatus.OPEN && auction.getStatus() != AuctionStatus.CANCELLED) {
+            throw new Exception("Không thể xóa phiên đấu giá đang trong tiến trình (RUNNING) hoặc đã kết thúc!");
+        }
 
-        System.out.println("[SERVICE] Seller " + user.getUserName() + " đã xóa thành công phiên " + auctionId);
+        // Thực hiện gộp chung 2 cơ chế xử lý:
+        auctionManager.deleteAuction(auctionId);  // Ngắt tiến trình Thread chạy ngầm trên RAM Server
+
+        System.out.println("[SERVICE] Người dùng " + user.getUsername() + " đã xóa hoàn toàn phiên ID: " + auctionId);
     }
-
     /**
      * TÍNH NĂNG: SELLER SỬA SẢN PHẨM (Hồi sinh CANCELLED -> OPEN)
      */
     public synchronized void updateAuctionAndItem(User user, long auctionId, Item updatedItem, double newStartPrice,
-            LocalDateTime newStartTime, LocalDateTime newEndTime) throws Exception {
-        if (user == null || user.getRole() != Role.SELLER)
-            throw new Exception("Chỉ Seller mới được sửa!");
+                                                  LocalDateTime newStartTime, LocalDateTime newEndTime) throws Exception {
+        if (user == null)
+            throw new IllegalArgumentException("Hãy đăng nhập để thao tác!");
 
         Auction auction = auctionDAO.getAuctionById(auctionId);
         if (auction == null)
             throw new Exception("Không tìm thấy phiên đấu giá.");
-        if (auction.getSellerId() != user.getId())
-            throw new Exception("Bạn không phải chủ sản phẩm này!");
 
-        // LOGIC CHẶT CHẼ: Chỉ cho sửa khi OPEN hoặc CANCELLED
-        if (auction.getStatus() != AuctionStatus.OPEN && auction.getStatus() != AuctionStatus.CANCELLED) {
-            throw new Exception("Không thể sửa sản phẩm đang ĐẤU GIÁ (RUNNING) hoặc ĐÃ BÁN (FINISHED/PAID)!");
+        // Chỉ chủ phòng hoặc Admin mới được cấu hình sửa đổi
+        if (user.getRole() != Role.ADMIN && auction.getSellerId() != user.getId()) {
+            throw new Exception("Bạn không có quyền chỉnh sửa thông tin sản phẩm này!");
         }
 
-        // Cập nhật thông tin Item trong kho
-        com.auction.server.repository.ItemRepository.updateItem(updatedItem);
+        if (auction.getStatus() != AuctionStatus.OPEN && auction.getStatus() != AuctionStatus.CANCELLED) {
+            throw new Exception("Không thể sửa sản phẩm đang ĐẤU GIÁ (RUNNING) hoặc ĐÃ KẾT THÚC!");
+        }
 
-        // Cập nhật giá và thời gian trên sàn
+        // Cập nhật thông tin Item mới trực tiếp vào thực thể Auction hiện tại trên RAM
+        auction.setItem(updatedItem);
         auction.setStartPrice(newStartPrice);
-        auction.setCurrentHighestPrice(newStartPrice); // Reset giá hiện tại về giá khởi điểm mới
+        auction.setCurrentHighestPrice(newStartPrice); // Đặt lại giá hiện tại bằng mức giá khởi điểm mới
         auction.setStartTime(newStartTime);
         auction.setEndTime(newEndTime);
 
-        // NẾU LÀ HÀNG CANCELLED -> HỒI SINH THÀNH OPEN
+        // Hồi sinh phòng đấu giá nếu trước đó nó ở trạng thái bị hủy
         if (auction.getStatus() == AuctionStatus.CANCELLED) {
             auction.setStatus(AuctionStatus.OPEN);
         }
 
+        // Đẩy đối tượng Auction xuống DB, hàm updateAuction của DAO sẽ tự ép Item thành chuỗi JSON extra_info
         auctionDAO.updateAuction(auction);
-        System.out.println("[SERVICE] Seller " + user.getUserName() + " đã cập nhật phiên " + auctionId);
+        System.out.println("[SERVICE] Người dùng " + user.getUsername() + " đã cập nhật thành công phiên ID: " + auctionId);
     }
-=======
-    public List<Auction> getAuctionsByStatus(AuctionStatus status) throws Exception {
-        return auctionDAO.getAuctionsByStatus(status);
-    }
-
-    public List<Auction> getAllAuctions() throws Exception {
-        return auctionDAO.getAllAuctions();
-    }
-
-    public List<Auction> getAuctionsBySeller(long sellerId) throws Exception { return auctionDAO.getAuctionsBySellerId(sellerId); }
-    public List<Auction> getWonAuctions(long bidderId) throws Exception { return auctionDAO.getWonAuctionsByBidderId(bidderId); }
-    public void updateAuctionStatusOnly(long auctionId, String newStatus) throws Exception { auctionDAO.updateAuctionStatusOnly(auctionId, newStatus); }
-    public List<BidTransaction> getBidAuctionHistory(long auctionId) throws Exception { return bidDAO.getBidsByAuction(auctionId); }
->>>>>>> c67791db3fe576080f93faa0838f0e30ae8d8808
 }

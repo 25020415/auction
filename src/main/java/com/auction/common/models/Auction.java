@@ -134,7 +134,7 @@ public class Auction implements Serializable {
      * Logic kết thúc phiên
      */
     public synchronized void endAuction()  {
-        if (this.status != AuctionStatus.RUNNING) {
+        if (this.status != AuctionStatus.RUNNING && this.status != AuctionStatus.OPEN) {
             return;
         }
 
@@ -150,7 +150,13 @@ public class Auction implements Serializable {
         if (scheduler != null && !scheduler.isShutdown()) {
             scheduler.shutdown();
         }
+        try {
+            com.auction.server.service.AuctionManager.getInstance().updateAuctionStatus(this.auctionId, this.status);
 
+            System.out.println("[DB Sync] Đã cập nhật trạng thái phiên " + auctionId + " thành " + this.status + " xuống MySQL.");
+        } catch (Exception e) {
+            System.err.println("[DB Sync Error] Không thể cập nhật trạng thái kết thúc phiên xuống DB: " + e.getMessage());
+        }
     }
 
     // Các hàm phụ trợ chuyển trạng thái sau khi thanh toán
@@ -180,6 +186,7 @@ public class Auction implements Serializable {
     public void setEndTime(LocalDateTime endTime) { this.endTime=endTime;}
     public void setItem(Item item) { this.item = item; }
 
+
     public synchronized void setStatus(AuctionStatus status) {
         this.status = status;
         // Nếu trạng thái mới là trạng thái kết thúc, chúng ta cần dừng scheduler
@@ -189,5 +196,9 @@ public class Auction implements Serializable {
                 System.out.println("[Auction] Đã dừng scheduler cho phiên ID: " + auctionId + " do trạng thái chuyển sang: " + status);
             }
         }
+    }
+
+    public void setWinningBid(BidTransaction highestBid) {
+        this.winningBid = highestBid;
     }
 }

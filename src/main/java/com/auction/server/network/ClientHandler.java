@@ -204,7 +204,7 @@ public class ClientHandler implements Runnable {
                     case "DELETE_AUCTION":
                         try {
                             long auctionIdToDelete = (long) in.readObject();
-                            auctionService.deleteAuctionAndItem(authService.getCurrentUser(), auctionIdToDelete);
+                            auctionService.deleteAuction(authService.getCurrentUser(), auctionIdToDelete);
                             out.writeObject("DELETE_SUCCESS");
                             
                             // Báo cho toàn hệ thống cập nhật lại bảng

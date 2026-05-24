@@ -28,13 +28,10 @@ public abstract class User implements Serializable {
     public Role getRole() { return role; }
     public UserStatus getStatus() { return status; }
 
-    public void setUserName(String u) { userName = u; }
-    public void setPassWord(String p) { passWord = p; }
-    public void setId(long i) { id=i;}
-    public void setRole(Role r) { role=r; }
+    public void setUsername(String username) {this.username = username;}
+    public void setPassword(String password) {this.password = password;}
+    public void setId(long id) {this.id = id;}
+    public void setRole(Role role) {this.role = role;}
+    public void setUserStatus(UserStatus status) {this.status= status;}
     // Thêm vào dưới cùng của class User (trước dấu đóng ngoặc nhọn cuối cùng)
-    private String status = "ACTIVE";
-    
-    public String getStatus() { return status; }
-    public void setStatus(String s) { status = s; }
 }

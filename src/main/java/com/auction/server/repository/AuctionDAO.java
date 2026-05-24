@@ -89,8 +89,11 @@ public class AuctionDAO {
 
     public List<Auction> getAllRunningAuctions() throws Exception {
         List<Auction> runningAuctions = new ArrayList<>();
-        String sql = "SELECT * FROM auctions WHERE status IN ('OPEN','RUNNING') ORDER BY id ASC";
-
+        String sql = "SELECT a.*, b.bidder_id, b.amount AS max_bid_amount " +
+                "FROM auctions a " +
+                "LEFT JOIN bids b ON a.id = b.auction_id " +
+                "AND b.amount = (SELECT MAX(amount) FROM bids WHERE auction_id = a.id) " +
+                "WHERE a.status IN ('OPEN','RUNNING') ORDER BY a.id ASC";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
@@ -106,7 +109,11 @@ public class AuctionDAO {
 
     // Bổ sung thêm hàm lấy theo ID (Rất cần cho Socket Handler)
     public Auction getAuctionById(long id) throws Exception {
-        String sql = "SELECT * FROM auctions WHERE id = ? ORDER BY id ASC";
+        String sql = "SELECT a.*, b.bidder_id, b.amount AS max_bid_amount " +
+                "FROM auctions a " +
+                "LEFT JOIN bids b ON a.id = b.auction_id " +
+                "AND b.amount = (SELECT MAX(amount) FROM bids WHERE auction_id = a.id) " +
+                "WHERE a.id = ?";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
 
@@ -125,7 +132,6 @@ public class AuctionDAO {
     public Auction mapResultSetToAuction(ResultSet rs) throws SQLException {
         // 1. Khởi tạo đối tượng Item (Sản phẩm)
         String type = rs.getString("type");
-        // Vì chung 1 bảng, ta lấy thẳng các cột item_name, item_desc nằm trong bảng auctions
         String title=rs.getString("title"); // Tên cột trong DB của em (ví dụ: title hoặc name)
         String description=rs.getString("description"); // Tên cột mô tả trong DB của em
         String extraInfo = rs.getString("extra_info");
@@ -151,13 +157,27 @@ public class AuctionDAO {
         if (endTs != null) {
             auction.setEndTime(endTs.toLocalDateTime());
         }
+        long bidderId = rs.getLong("bidder_id");
+        double maxBidAmount = rs.getDouble("max_bid_amount");
+
+        // Nếu trong ResultSet tồn tại bidderId chứng tỏ phiên này đã có ít nhất một lượt bid
+        if (bidderId > 0) {
+            BidTransaction highestBid = new BidTransaction(bidderId, maxBidAmount);
+            auction.setWinningBid(highestBid);
+        } else {
+            auction.setWinningBid(null);
+        }
 
         return auction;
     }
 
     public List<Auction> getAuctionsBySellerId(long sellerId) throws Exception {
         List<Auction> list = new ArrayList<>();
-        String sql = "SELECT * FROM auctions WHERE seller_id = ? ORDER BY id ASC";
+        String sql = "SELECT a.*, b.bidder_id, b.amount AS max_bid_amount " +
+                "FROM auctions a " +
+                "LEFT JOIN bids b ON a.id = b.auction_id " +
+                "AND b.amount = (SELECT MAX(amount) FROM bids WHERE auction_id = a.id) " +
+                "WHERE a.seller_id = ? ORDER BY a.id ASC";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setLong(1, sellerId);
@@ -173,10 +193,13 @@ public class AuctionDAO {
     public List<Auction> getWonAuctionsByBidderId(long bidderId) throws Exception {
         List<Auction> list = new ArrayList<>();
         // Tìm các phiên FINISHED mà chính bidder_id này đang nắm giữ mức giá hiện tại cao nhất
-        String sql = "SELECT a.* FROM auctions a " +
+        String sql = "SELECT a.*, b.bidder_id, b.amount AS max_bid_amount " +
+                "FROM auctions a " +
                 "JOIN bids b ON a.id = b.auction_id " +
-                "WHERE a.status = 'FINISHED' AND b.bidder_id = ? AND b.amount = a.current_price";
-
+                "WHERE a.status = 'FINISHED' " +
+                "AND b.bidder_id = ? " +
+                "AND b.amount = a.current_price " +
+                "ORDER BY a.id ASC";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setLong(1, bidderId);
@@ -204,8 +227,11 @@ public class AuctionDAO {
 
     public List<Auction> getAuctionsByStatus(AuctionStatus status) throws Exception {
         List<Auction> auctionsList = new ArrayList<>();
-        String sql = "SELECT * FROM auctions WHERE status=? ORDER BY id ASC";
-
+        String sql = "SELECT a.*, b.bidder_id, b.amount AS max_bid_amount " +
+                "FROM auctions a " +
+                "LEFT JOIN bids b ON a.id = b.auction_id " +
+                "AND b.amount = (SELECT MAX(amount) FROM bids WHERE auction_id = a.id) " +
+                "WHERE a.status=? ORDER BY a.id ASC";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, status.name());
@@ -224,7 +250,11 @@ public class AuctionDAO {
 
     public List<Auction> getAllAuctions() throws Exception {
         List<Auction> allAuctionsList = new ArrayList<>();
-        String sql = "SELECT * FROM auctions ORDER BY id ASC";
+        String sql = "SELECT a.*, b.bidder_id, b.amount AS max_bid_amount " +
+                "FROM auctions a " +
+                "LEFT JOIN bids b ON a.id = b.auction_id " +
+                "AND b.amount = (SELECT MAX(amount) FROM bids WHERE auction_id = a.id) " +
+                "ORDER BY a.id ASC";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);

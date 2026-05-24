@@ -123,17 +123,15 @@ public class UserDAO{
         }
     }
 
-    public User mapResultSetToUser(ResultSet rs) throws SQLException, Exception{
-        long id=rs.getLong("id");
-        String name=rs.getString("username");
-        String pass=rs.getString("password");
-        UserStatus status=UserStatus.valueOf(rs.getString("status"));
-        Role role=Role.valueOf(rs.getString("role"));
-<<<<<<< HEAD
-        User user = UserFactory.createUser(id,name,pass,role);
-        user.setStatus(rs.getString("status"));
-        return user;
+    public User mapResultSetToUser(ResultSet rs) throws SQLException, Exception {
+        long id = rs.getLong("id");
+        String name = rs.getString("username");
+        String pass = rs.getString("password");
+        UserStatus status = UserStatus.valueOf(rs.getString("status"));
+        Role role = Role.valueOf(rs.getString("role"));
+        return UserFactory.createUser(id, name, pass, status, role);
     }
+
     public User getUserById(long id) throws Exception {
         String sql = "SELECT * FROM users WHERE id = ?";
         try (java.sql.Connection conn = com.auction.server.database.DBConnection.getConnection();
@@ -146,10 +144,8 @@ public class UserDAO{
             }
         }
         return null;
-=======
-        User user = UserFactory.createUser(id,name,pass,status,role);
-        return user;
     }
+
 
     public List<User> getAllUsers() throws Exception {
         List<User> userList = new ArrayList<>();
@@ -169,6 +165,5 @@ public class UserDAO{
             throw new Exception("Lỗi hệ thống không thể lấy danh sách người dùng!");
         }
         return userList;
->>>>>>> c67791db3fe576080f93faa0838f0e30ae8d8808
     }
 }
