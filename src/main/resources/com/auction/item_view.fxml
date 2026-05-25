@@ -10,7 +10,7 @@
         <Insets top="20" right="20" bottom="20" left="20"/>
     </padding>
 
-    <Label text="THÊM SẢN PHẨM ĐẤU GIÁ" style="-fx-font-size: 18px; -fx-font-weight: bold;"/>
+    <Label fx:id="lblHeader" text="THÊM SẢN PHẨM ĐẤU GIÁ" style="-fx-font-size: 18px; -fx-font-weight: bold;"/>
 
     <ComboBox fx:id="cbType" promptText="Chọn loại sản phẩm (ART/ ELECTRONICS/ VEHICLE)" prefWidth="300" onAction="#handleTypeChange"/>
     <TextField fx:id="txtTitle" promptText="Tên sản phẩm"/>
@@ -25,7 +25,7 @@
         </VBox>
 
         <VBox fx:id="paneVehicle" spacing="10" visible="false" managed="false">
-            <TextField fx:id="txtEngineType" promptText="Thương hiệu (Ví dụ: Toyota, Honda)"/>
+            <TextField fx:id="txtBrand" promptText="Thương hiệu (Ví dụ: Toyota, Honda)"/>
         </VBox>
     </StackPane>
     <TextField fx:id="txtStartPrice" promptText="Giá khởi điểm (Phải là Số)"/>
@@ -33,7 +33,6 @@
     <TextField fx:id="txtStartTime" promptText="Thời gian bắt đầu (VD: 2026-05-20 08:00)"/>
     <TextField fx:id="txtDuration" promptText="Thời gian đấu giá (phút)"/>
 
-    <Button text="Tạo" onAction="#handleSendItem" style="-fx-background-color: #4CAF50; -fx-text-fill: white; -fx-font-weight: bold;"/>
-
+    <Button fx:id="btnSubmit" text="Tạo" onAction="#handleSendItem" style="-fx-background-color: #4CAF50; -fx-text-fill: white; -fx-font-weight: bold;"/>
     <Label fx:id="lblStatus" text=""/>
 </VBox>

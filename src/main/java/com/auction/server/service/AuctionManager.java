@@ -4,7 +4,7 @@ import com.auction.common.models.Auction;
 import com.auction.common.models.AuctionStatus;
 import com.auction.server.network.ClientManager;
 import com.auction.server.repository.AuctionDAO;
-import com.auction.server.repository.BidDAO;
+import com.auction.server.repository.BidDAO; // Dù có thể không dùng nhưng giữ nguyên import gốc của bạn
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -37,13 +37,15 @@ public class AuctionManager {
         auction.startAuction();
         auctionDAO.updateAuction(auction);
         System.out.println("[AuctionManager] Đã bắt đầu phiên: " + auctionId);
+
+        // Báo cho Client tải lại bảng khi phiên bắt đầu
+        ClientManager.getInstance().broadcast("REFRESH_AUCTIONS");
     }
 
     public void loadPendingAuctions(){
         try {
             List<Auction> activeAuctions = auctionDAO.getAllRunningAuctions();
             for (Auction a : activeAuctions) {
-                // Kích hoạt lại bộ đếm cho cả phiên đang chờ (OPEN) và đang chạy (RUNNING)
                 if (a.getStatus() == AuctionStatus.OPEN || a.getStatus() == AuctionStatus.RUNNING) {
                     if (a.getEndTime().isAfter(LocalDateTime.now())) {
                         a.startAuction();
@@ -51,6 +53,8 @@ public class AuctionManager {
                         a.endAuction();
                         ClientManager.getInstance().broadcast("FINISHED| Phiên đấu giá" + a.getAuctionId());
                         auctionDAO.updateAuction(a);
+
+                        ClientManager.getInstance().broadcast("REFRESH_AUCTIONS");
                     }
                 }
             }
@@ -67,10 +71,14 @@ public class AuctionManager {
         }
         auctionDAO.updateAuctionStatus(auctionId, AuctionStatus.CANCELED);
         System.out.println("[AuctionManager] Đã xóa phiên đấu giá ID: " + auctionId);
+
+        ClientManager.getInstance().broadcast("REFRESH_AUCTIONS");
     }
 
     public void updateAuctionStatus(long auctionId, AuctionStatus status) throws Exception {
         auctionDAO.updateAuctionStatus(auctionId, status);
         System.out.println("[AuctionManager] Đã cập nhật trạng thái phiên đấu giá ID: " + auctionId + " thành " + status);
+
+        ClientManager.getInstance().broadcast("REFRESH_AUCTIONS");
     }
 }

@@ -13,7 +13,6 @@
             <Label text="PHÒNG ĐẤU GIÁ TRỰC TUYẾN" style="-fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 18px;"/>
             <Region HBox.hgrow="ALWAYS"/>
             <Label fx:id="lblAntiSnipeAlert" text="Đã gia hạn thêm thời gian!" visible="false" style="-fx-text-fill: #f1c40f; -fx-font-weight: bold;"/>
-            <Label text="Thời gian còn:" style="-fx-text-fill: #bdc3c7;"/>
             <Label fx:id="lblTimeLeft" text="05:00" style="-fx-text-fill: #e74c3c; -fx-background-color: white; -fx-padding: 5 15; -fx-background-radius: 5; -fx-font-weight: bold; -fx-font-size: 16px;"/>
         </HBox>
     </top>
@@ -45,8 +44,8 @@
                         </HBox>
 
                         <HBox fx:id="boxVehicle" spacing="5" visible="false" managed="false">
-                            <Label text="Thông số động cơ:" style="-fx-font-weight: bold; -fx-text-fill: #7f8c8d;"/>
-                            <Label fx:id="lblEngine" text="---" style="-fx-text-fill: #2980b9; -fx-font-weight: bold;"/>
+                            <Label text="Hãng:" style="-fx-font-weight: bold; -fx-text-fill: #7f8c8d;"/>
+                            <Label fx:id="lblBrand" text="---" style="-fx-text-fill: #2980b9; -fx-font-weight: bold;"/>
                         </HBox>
                     </StackPane>
                 </VBox>

@@ -316,4 +316,15 @@ public class SocketClient {
             System.out.println("[Client] Đã gửi yêu cầu lấy danh sách người dùng lên Server.");
         }
     }
+
+    public void sendEditAuctionRequest(long auctionId, Item item, double startPrice, java.time.LocalDateTime startTime, java.time.LocalDateTime endTime) throws Exception {
+        connect();
+        out.writeObject("EDIT_AUCTION");
+        out.writeObject(auctionId);
+        out.writeObject(item);
+        out.writeObject(startPrice);
+        out.writeObject(startTime);
+        out.writeObject(endTime);
+        out.flush();
+    }
 }

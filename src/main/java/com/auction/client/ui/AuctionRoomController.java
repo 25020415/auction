@@ -32,7 +32,7 @@ public class AuctionRoomController {
     private SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm:ss");
     private boolean isAutoBidEnabled = false;
     @FXML private Label lblItemType;
-    @FXML private Label lblWarranty, lblArtist, lblEngine;
+    @FXML private Label lblWarranty, lblArtist, lblBrand;
     @FXML private javafx.scene.layout.HBox boxElectronics, boxArt, boxVehicle;
 
     @FXML
@@ -81,7 +81,7 @@ public class AuctionRoomController {
             Vehicle veh = (com.auction.common.models.Vehicle) item;
             boxVehicle.setVisible(true);
             boxVehicle.setManaged(true);
-            lblEngine.setText(veh.getBrand());
+            lblBrand.setText(veh.getBrand());
         }
 
         // 1. SỬA LỖI HIỂN THỊ CHỮ "SYSTEM" VÀ LỊCH SỬ BAN ĐẦU
@@ -122,11 +122,9 @@ public class AuctionRoomController {
     private void startCountdownTimer() {
         if (countdownTimer != null) countdownTimer.stop();
 
-        // 1. CHỦ ĐỘNG GỌI NGAY LẬP TỨC
         updateTimerUI();
 
-        // 2. Bắt đầu vòng lặp đếm ngược mỗi 1 giây cho các lần tiếp theo
-        countdownTimer = new javafx.animation.Timeline(new javafx.animation.KeyFrame(javafx.util.Duration.seconds(1), event -> {
+        countdownTimer = new javafx.animation.Timeline(new javafx.animation.KeyFrame(javafx.util.Duration.millis(100), event -> {
             updateTimerUI();
         }));
         countdownTimer.setCycleCount(javafx.animation.Animation.INDEFINITE);
@@ -150,7 +148,9 @@ public class AuctionRoomController {
         if (currentAuction.getStatus() == com.auction.common.models.AuctionStatus.RUNNING) {
             if (now.isBefore(currentAuction.getEndTime())) {
                 java.time.Duration duration = java.time.Duration.between(now, currentAuction.getEndTime());
-                lblTimeLeft.setText(formatDuration(duration));
+
+                lblTimeLeft.setText("Thời gian còn: " + formatDuration(duration));
+
                 lblTimeLeft.setStyle("-fx-text-fill: #e74c3c; -fx-background-color: white; -fx-padding: 5 15; -fx-background-radius: 5; -fx-font-weight: bold; -fx-font-size: 16px;");
             } else {
                 currentAuction.setStatus(com.auction.common.models.AuctionStatus.FINISHED);
@@ -354,12 +354,18 @@ public class AuctionRoomController {
         listBidHistory.getItems().add(0, "[" + currentTime + "] " + bidderName + " vừa đặt " + String.format("%,.0f VND", newPrice));
     }
 
-    private void triggerAntiSnipingUI() {
-        lblAntiSnipeAlert.setVisible(true);
+    public void triggerAntiSnipingUI(java.time.LocalDateTime newEndTime, int currentExt, int maxExt) {
+        Platform.runLater(() -> {
+            // Giật ngược thời gian của phòng, vòng lặp đếm ngược sẽ tự động tính toán lại
+            currentAuction.setEndTime(newEndTime);
 
-        new Thread(() -> {
-            try { Thread.sleep(3000); } catch (Exception ignored) {}
-            Platform.runLater(() -> lblAntiSnipeAlert.setVisible(false));
-        }).start();
+            lblAntiSnipeAlert.setText("Đã gia hạn thêm thời gian! (" + currentExt + "/" + maxExt + ")");
+            lblAntiSnipeAlert.setVisible(true);
+
+            new Thread(() -> {
+                try { Thread.sleep(4000); } catch (Exception ignored) {}
+                Platform.runLater(() -> lblAntiSnipeAlert.setVisible(false));
+            }).start();
+        });
     }
 }

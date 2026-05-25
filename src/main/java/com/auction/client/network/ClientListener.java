@@ -226,6 +226,50 @@ public class ClientListener implements Runnable {
                 });
                 break;
 
+            case "UNBAN_USER_SUCCESS":
+                Platform.runLater(() -> {
+                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION);
+                    alert.setTitle("Thành công");
+                    alert.setHeaderText(null);
+                    alert.setContentText("Đã mở khóa tài khoản thành công!");
+                    alert.showAndWait();
+                });
+                break;
+
+            case "UNBAN_USER_FAILED":
+                String unbanErr = parts.length > 1 ? parts[1] : "Lỗi không xác định";
+                Platform.runLater(() -> {
+                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
+                    alert.setTitle("Thất bại");
+                    alert.setContentText("Không thể mở khóa tài khoản: " + unbanErr);
+                    alert.showAndWait();
+                });
+                break;
+
+            case "REFRESH_AUCTIONS":
+                Platform.runLater(() -> {
+                    if (listener != null) {
+                        listener.onRefreshRequested();
+                    }
+                });
+                break;
+
+            case "TIME_EXTENDED":
+                try {
+                    long extAuctionId = Long.parseLong(parts[1]);
+                    java.time.LocalDateTime newEndTime = java.time.LocalDateTime.parse(parts[2]);
+                    int currentExt = Integer.parseInt(parts[3]);
+                    int maxExt = Integer.parseInt(parts[4]);
+                    Platform.runLater(() -> {
+                        if (listener != null) {
+                            listener.onTimeExtended(extAuctionId, newEndTime, currentExt, maxExt);
+                        }
+                    });
+                } catch (Exception e) {
+                    System.err.println("Lỗi đọc dữ liệu gia hạn: " + e.getMessage());
+                }
+                break;
+
             default:
                 System.out.println("[ClientListener] Thông điệp chưa phân loại: " + msg);
                 break;

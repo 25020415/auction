@@ -58,7 +58,7 @@ public class AuctionDAO {
              PreparedStatement ps = conn.prepareStatement(sql)){
             ps.setString(1,auction.getStatus().name());
             ps.setDouble(2,auction.getCurrentHighestPrice());
-            ps.setObject(3,auction.getEndTime());
+            ps.setTimestamp(3, Timestamp.valueOf(auction.getEndTime()));
             ps.setLong(4,auction.getAuctionId());
             int query=ps.executeUpdate();
             if (query==0){
@@ -192,14 +192,15 @@ public class AuctionDAO {
 
     public List<Auction> getWonAuctionsByBidderId(long bidderId) throws Exception {
         List<Auction> list = new ArrayList<>();
-        // Tìm các phiên FINISHED mà chính bidder_id này đang nắm giữ mức giá hiện tại cao nhất
+
         String sql = "SELECT a.*, b.bidder_id, b.amount AS max_bid_amount " +
                 "FROM auctions a " +
                 "JOIN bids b ON a.id = b.auction_id " +
-                "WHERE a.status = 'FINISHED' " +
+                "WHERE a.status IN ('FINISHED', 'PAID', 'CANCELED') " +
                 "AND b.bidder_id = ? " +
                 "AND b.amount = a.current_price " +
                 "ORDER BY a.id ASC";
+
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setLong(1, bidderId);
@@ -266,5 +267,57 @@ public class AuctionDAO {
             throw new Exception("Lỗi lấy danh sách đấu giá: " + e.getMessage());
         }
         return allAuctionsList;
+    }
+
+    public void deleteAuction(long auctionId) throws Exception {
+        String sqlDeleteBids = "DELETE FROM bids WHERE auction_id = ?";
+        String sqlDeleteAuction = "DELETE FROM auctions WHERE id = ?";
+
+        try (Connection conn = DBConnection.getConnection()) {
+            // Tắt auto-commit để gom 2 lệnh xóa vào 1 transaction an toàn
+            conn.setAutoCommit(false);
+
+            try (PreparedStatement psBids = conn.prepareStatement(sqlDeleteBids);
+                 PreparedStatement psAuction = conn.prepareStatement(sqlDeleteAuction)) {
+
+                // Bước 1: Xóa toàn bộ lịch sử đặt giá (bids) của phiên này trước
+                psBids.setLong(1, auctionId);
+                psBids.executeUpdate();
+
+                // Bước 2: Xóa phiên đấu giá (auctions)
+                psAuction.setLong(1, auctionId);
+                psAuction.executeUpdate();
+
+                conn.commit(); // Xác nhận lưu thay đổi xuống CSDL
+                System.out.println("[MySQL] Đã xóa vĩnh viễn phiên ID: " + auctionId + " và các lịch sử giá liên quan.");
+            } catch (SQLException ex) {
+                conn.rollback(); // Nếu có lỗi ở 1 trong 2 bước, hủy bỏ toàn bộ thao tác
+                throw ex;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        } catch (SQLException e) {
+            throw new Exception("Lỗi xóa phiên đấu giá khỏi CSDL: " + e.getMessage());
+        }
+    }
+
+    public void updateFullAuctionDetails(Auction auction) throws Exception {
+        String sql = "UPDATE auctions SET title=?, type=?, description=?, start_price=?, current_price=?, start_time=?, end_time=?, extra_info=? WHERE id=?";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, auction.getItem().getTitle());
+            ps.setString(2, auction.getItem().getClass().getSimpleName());
+            ps.setString(3, auction.getItem().getDescription());
+            ps.setDouble(4, auction.getStartPrice());
+            ps.setDouble(5, auction.getCurrentHighestPrice());
+            ps.setTimestamp(6, Timestamp.valueOf(auction.getStartTime()));
+            ps.setTimestamp(7, Timestamp.valueOf(auction.getEndTime()));
+            String extraInfoJson = gson.toJson(auction.getItem());
+            ps.setString(8, extraInfoJson);
+            ps.setLong(9, auction.getAuctionId());
+            if (ps.executeUpdate() == 0) throw new Exception ("Phiên đấu giá không tồn tại!");
+        } catch (SQLException e) {
+            throw new Exception("Lỗi cập nhật CSDL: " + e.getMessage());
+        }
     }
 }

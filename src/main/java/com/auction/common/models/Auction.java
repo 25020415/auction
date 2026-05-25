@@ -42,42 +42,11 @@ public class Auction implements Serializable {
         this.winningBid = null;
         this.startTime = startTime;
         this.endTime = endTime;
-        this.scheduler = Executors.newSingleThreadScheduledExecutor();
     }
 
     // Hàm đổi trạng thái sang RUNNING và bắt đầu đếm ngược
     public synchronized void startAuction() {
-        if (status == AuctionStatus.FINISHED || status == AuctionStatus.CANCELED || status == AuctionStatus.PAID) {
-            return;
-        }
-
-        if (scheduler == null || scheduler.isShutdown()) {
-            scheduler = Executors.newSingleThreadScheduledExecutor();
-        }
-
-        LocalDateTime now = LocalDateTime.now();
-
-        if (status == AuctionStatus.OPEN) {
-            if (now.isBefore(startTime)) {
-                // Nhịp 1: Đếm ngược chờ đến giờ MỞ phiên
-                long delayToStart = Duration.between(now, startTime).getSeconds();
-                scheduler.schedule(() -> {
-                    this.status = AuctionStatus.RUNNING;
-                    System.out.println("[Auction] Phiên " + auctionId + " đã đến giờ, chuyển sang RUNNING");
-                    scheduleEndTime(); // Lên lịch tiếp nhịp 2
-                }, delayToStart, TimeUnit.SECONDS);
-            } else {
-                this.status = AuctionStatus.RUNNING;
-                scheduleEndTime();
-            }
-        } else if (status == AuctionStatus.RUNNING) {
-            scheduleEndTime();
-        }
-    }
-
-    private void scheduleEndTime() {
-        long delayToEnd = Math.max(0, Duration.between(LocalDateTime.now(), endTime).getSeconds());
-        scheduler.schedule(this::endAuction, delayToEnd, TimeUnit.SECONDS);
+        // AuctionService sẽ tự động lo việc chuyển trạng thái thành RUNNING
     }
 
     /**
@@ -105,23 +74,6 @@ public class Auction implements Serializable {
         if (bidAmount <= this.currentHighestPrice) {
             throw new InvalidBidException("Giá phải cao hơn giá hiện tại:" + currentHighestPrice);
         }
-        // Logic Anti-sniping: Nếu có người đặt giá trong 30 giây cuối, cộng thêm 60 giây
-        long secondsLeft = java.time.Duration.between(LocalDateTime.now(), this.endTime).getSeconds();
-        if (secondsLeft <= 30 && secondsLeft > 0) {
-            this.endTime = this.endTime.plusSeconds(60);
-            
-            // Hủy bộ đếm ngược cũ
-            if (scheduler != null && !scheduler.isShutdown()) {
-                scheduler.shutdownNow();
-            }
-            
-            // Khởi động lại bộ đếm ngược mới
-            this.scheduler = Executors.newSingleThreadScheduledExecutor();
-            long newDelay = java.time.Duration.between(LocalDateTime.now(), this.endTime).getSeconds();
-            scheduler.schedule(this::endAuction, newDelay, TimeUnit.SECONDS);
-            
-            System.out.println("Kích hoạt Anti-sniping! Phiên " + auctionId + " được gia hạn thêm 60 giây.");
-        }
 
         // 3. Cập nhật người dẫn đầu
         this.currentHighestPrice = bidAmount;
@@ -134,28 +86,14 @@ public class Auction implements Serializable {
      * Logic kết thúc phiên
      */
     public synchronized void endAuction()  {
+        // Hàm này  làm nhiệm vụ cập nhật biến trạng thái (dùng lúc khởi động Server)
         if (this.status != AuctionStatus.RUNNING && this.status != AuctionStatus.OPEN) {
             return;
         }
-
         if (winningBid != null) {
             this.status = AuctionStatus.FINISHED;
-            System.out.println("Phiên " + auctionId + " kết thúc. Người thắng: "
-                    + winningBid.getBidderId() + " với giá " + winningBid.getBidAmount());
         } else {
-            System.out.println("Phiên " + auctionId + " kết thúc. Không có ai trả giá.");
-            this.status = AuctionStatus.CANCELED; // Không ai mua thì hủy
-        }
-
-        if (scheduler != null && !scheduler.isShutdown()) {
-            scheduler.shutdown();
-        }
-        try {
-            com.auction.server.service.AuctionManager.getInstance().updateAuctionStatus(this.auctionId, this.status);
-
-            System.out.println("[DB Sync] Đã cập nhật trạng thái phiên " + auctionId + " thành " + this.status + " xuống MySQL.");
-        } catch (Exception e) {
-            System.err.println("[DB Sync Error] Không thể cập nhật trạng thái kết thúc phiên xuống DB: " + e.getMessage());
+            this.status = AuctionStatus.CANCELED;
         }
     }
 

@@ -243,4 +243,9 @@ public class LoginController implements AuctionEventListener {
 
     @Override
     public void onUserListReceived(List<User> list) {}
+
+    @Override public void onRefreshRequested() {}
+
+    @Override
+    public void onTimeExtended(long auctionId, java.time.LocalDateTime newEndTime, int currentExt, int maxExt) {}
 }

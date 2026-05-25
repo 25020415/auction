@@ -40,6 +40,8 @@
             <Button text="Tải lại danh sách" onAction="#handleRefresh"/>
             <Button fx:id="btnAddItem" text="+ Thêm Sản Phẩm Mới" onAction="#handleOpenAddItem"
                     style="-fx-background-color: #2ecc71; -fx-text-fill: white; -fx-font-weight: bold;"/>
+            <Button fx:id="btnEditAuction" text="Sửa Sản Phẩm" onAction="#handleEditAuction"
+                    style="-fx-background-color: #f39c12; -fx-text-fill: white; -fx-font-weight: bold;"/>
             <Button fx:id="btnDeleteAuction" text="Xóa Phiên Đấu Giá" onAction="#handleDeleteAuction"
                     style="-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-font-weight: bold;"/>
             <Button fx:id="btnBanSeller" text="Ban Người Bán" onAction="#handleBanSeller"

@@ -23,5 +23,9 @@ public interface AuctionEventListener {
     void onBidHistoryReceived(List<com.auction.common.models.BidTransaction> history);
 
     void onUserListReceived(List<User> list);
+
+    void onRefreshRequested();
+
+    void onTimeExtended(long auctionId, java.time.LocalDateTime newEndTime, int currentExt, int maxExt);
 }
 

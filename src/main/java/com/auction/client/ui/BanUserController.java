@@ -16,7 +16,7 @@ import javafx.stage.Stage;
 
 import java.util.List;
 
-public class BanUserController implements  AuctionEventListener {
+public class BanUserController implements AuctionEventListener {
     @FXML private TextField txtSearchName;
     @FXML private TableView<User> tableUsers;
     @FXML private TableColumn<User, Long> colUserId;
@@ -151,4 +151,6 @@ public class BanUserController implements  AuctionEventListener {
     @Override public void onRegisterResponse(boolean s, String m) {}
     @Override public void onBidResponse(boolean s, String m) {}
     @Override public void onBidHistoryReceived(List<BidTransaction> h) {}
+    @Override public void onRefreshRequested() {}
+    @Override public void onTimeExtended(long auctionId, java.time.LocalDateTime newEndTime, int currentExt, int maxExt) {}
 }

@@ -14,6 +14,8 @@ public class ItemController {
 
     // Biến static lưu Stage hiện tại để ClientListener có thể tìm thấy và tắt đi khi thành công
     public static Stage currentStage;
+    private boolean isEditMode = false;
+    private long editAuctionId = -1;
 
     @FXML private ComboBox<String> cbType;
     @FXML private TextField txtTitle;
@@ -24,6 +26,9 @@ public class ItemController {
     @FXML private TextField txtStartTime;
     @FXML private TextField txtDuration;
     @FXML private Label lblStatus;
+    @FXML private Label lblHeader;
+    @FXML private Button btnSubmit;
+
     // Khai báo các VBox vùng Extra độc lập
     @FXML private VBox paneElectronics;
     @FXML private VBox paneArt;
@@ -32,7 +37,7 @@ public class ItemController {
     // Khai báo các ô nhập liệu Extra cụ thể
     @FXML private TextField txtWarrantyMonths;
     @FXML private TextField txtArtistName;
-    @FXML private TextField txtEngineType;
+    @FXML private TextField txtBrand;
 
     @FXML
     public void initialize() {
@@ -95,8 +100,8 @@ public class ItemController {
                 String artist = txtArtistName.getText().trim();
                 extraInfo = "{\"artistName\":\"" + artist + "\"}";
             } else if ("VEHICLE".equalsIgnoreCase(type)) {
-                String engine = txtEngineType.getText().trim();
-                extraInfo = "{\"engineType\":\"" + engine + "\"}";
+                String brand = txtBrand.getText().trim();
+                extraInfo = "{\"brand\":\"" + brand + "\"}";
             }
 
             Item myItem = ItemFactory.createItem(type, title, desc, extraInfo );
@@ -106,9 +111,15 @@ public class ItemController {
 
             new Thread(() -> {
                 try {
-                    com.auction.client.network.SocketClient.getInstance().sendCreateAuctionRequest(myItem, price, startTime, endTime);
+                    if (isEditMode) {
+                        // Gọi lệnh Sửa
+                        com.auction.client.network.SocketClient.getInstance().sendEditAuctionRequest(editAuctionId, myItem, price, startTime, endTime);
+                    } else {
+                        // Gọi lệnh Thêm mới
+                        com.auction.client.network.SocketClient.getInstance().sendCreateAuctionRequest(myItem, price, startTime, endTime);
+                    }
                     javafx.application.Platform.runLater(() -> {
-                        lblStatus.setText("Đã gửi! Đang chờ Server xử lý...");
+                        lblStatus.setText(isEditMode ? "Đã gửi yêu cầu sửa!" : "Đã gửi! Đang chờ Server xử lý...");
                         lblStatus.setTextFill(Color.BLUE);
                     });
                 } catch (Exception e) {
@@ -128,6 +139,45 @@ public class ItemController {
         } catch (Exception e) {
             lblStatus.setText("Lỗi hệ thống: " + e.getMessage());
             lblStatus.setTextFill(Color.RED);
+        }
+    }
+    public void setEditMode(com.auction.common.models.Auction auction) {
+        this.isEditMode = true;
+        this.editAuctionId = auction.getAuctionId();
+
+        lblHeader.setText("SỬA THÔNG TIN SẢN PHẨM");
+        btnSubmit.setText("Lưu thay đổi");
+
+        com.auction.common.models.Item item = auction.getItem();
+
+        // Đổ dữ liệu & Khóa danh mục
+        cbType.setValue(item.getType() != null ? item.getType().toUpperCase() : "ART");
+        cbType.setDisable(true);
+
+        txtTitle.setText(item.getTitle());
+        txtDescription.setText(item.getDescription() != null ? item.getDescription() : "");
+        txtStartPrice.setText(String.valueOf(auction.getStartPrice()));
+
+        txtSellerId.setText(String.valueOf(auction.getSellerId()));
+        txtSellerId.setDisable(true); // Khóa ID người bán
+
+        // Xử lý thời gian
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+        txtStartTime.setText(auction.getStartTime().format(formatter));
+        long duration = java.time.Duration.between(auction.getStartTime(), auction.getEndTime()).toMinutes();
+        txtDuration.setText(String.valueOf(duration));
+
+        // Mở đúng vùng nhập liệu phụ
+        handleTypeChange();
+
+        // Đổ thông số phụ
+        if (item instanceof com.auction.common.models.Electronics) {
+            txtWarrantyMonths.setText(String.valueOf(((com.auction.common.models.Electronics) item).getWarrantyMonths()));
+        } else if (item instanceof com.auction.common.models.Art) {
+            txtArtistName.setText(((com.auction.common.models.Art) item).getArtistName());
+        } else if (item instanceof com.auction.common.models.Vehicle) {
+            // Giả định dùng getBrand() theo logic cũ của bạn
+            txtBrand.setText(((com.auction.common.models.Vehicle) item).getBrand());
         }
     }
 }

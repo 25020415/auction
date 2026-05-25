@@ -27,7 +27,8 @@ public class MainDashboardController implements com.auction.client.network.Aucti
     @FXML private TableColumn<Auction, String> colTime;
     @FXML private TableColumn<Auction, String> colStatus;
     @FXML private ComboBox<String> cbFilter;
-    @FXML private Button btnDeleteAuction; // 🌟 Thêm mới
+    @FXML private Button btnEditAuction;
+    @FXML private Button btnDeleteAuction;
     @FXML private Button btnBanUser;
     @FXML private Button btnBanSeller;
 
@@ -36,8 +37,6 @@ public class MainDashboardController implements com.auction.client.network.Aucti
     @FXML
     public void initialize() {
         instance = this;
-
-        tableItems.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
 
         if (colId != null) colId.setCellValueFactory(new javafx.scene.control.cell.PropertyValueFactory<>("auctionId"));
         colTitle.setCellValueFactory(cellData -> {
@@ -108,6 +107,27 @@ public class MainDashboardController implements com.auction.client.network.Aucti
                 }
             });
         }
+
+        if (tableItems != null) {
+            tableItems.getSelectionModel().selectedItemProperty().addListener((obs, oldSelection, newSelection) -> {
+                if (newSelection != null && currentUser != null) {
+
+                    if (currentUser.getRole() == Role.ADMIN) {
+                        // Admin: Luôn bật nút Xóa và khóa chết nút Sửa
+                        if (btnDeleteAuction != null) btnDeleteAuction.setDisable(false);
+                        if (btnEditAuction != null) btnEditAuction.setDisable(true);
+
+                    } else if (currentUser.getRole() == Role.SELLER) {
+                        // Seller: Thao tác theo trạng thái phiên công bằng
+                        boolean canDelete = (newSelection.getStatus() == AuctionStatus.OPEN || newSelection.getStatus() == AuctionStatus.CANCELED);
+                        boolean canEdit = (newSelection.getStatus() == AuctionStatus.OPEN);
+
+                        if (btnDeleteAuction != null) btnDeleteAuction.setDisable(!canDelete);
+                        if (btnEditAuction != null) btnEditAuction.setDisable(!canEdit);
+                    }
+                }
+            });
+        }
     }
 
     public void setupUserData(User loggedInUser) {
@@ -118,16 +138,24 @@ public class MainDashboardController implements com.auction.client.network.Aucti
         Role role = currentUser.getRole();
 
         if (Role.SELLER==role) {
-            btnDeleteAuction.setVisible(false); btnDeleteAuction.setManaged(false); // Ẩn
-            btnBanSeller.setVisible(false);       btnBanSeller.setManaged(false);
-            btnBanUser.setVisible(false);
-            btnBanUser.setManaged(false);
-            btnAddItem.setVisible(true);
-            btnAddItem.setManaged(true);
-            cbFilter.setVisible(false); // Seller thì không cần lọc, hiện tất cả đồ của họ
-            cbFilter.setManaged(false);
+            btnEditAuction.setVisible(true);   btnEditAuction.setManaged(true);
+            btnDeleteAuction.setVisible(true); btnDeleteAuction.setManaged(true);
+
+            // Khóa mờ nút đi, chỉ khi click vào 1 dòng trạng thái OPEN mới bật lên
+            btnEditAuction.setDisable(true);
+            btnDeleteAuction.setDisable(true);
+
+            btnBanSeller.setVisible(false);    btnBanSeller.setManaged(false);
+            btnBanUser.setVisible(false);      btnBanUser.setManaged(false);
+            btnAddItem.setVisible(true);       btnAddItem.setManaged(true);
+            cbFilter.setVisible(false);        cbFilter.setManaged(false);
         } else if (Role.BIDDER==role) {
-            btnDeleteAuction.setVisible(false); btnDeleteAuction.setManaged(false); // Ẩn
+            if (btnEditAuction != null) {
+                btnEditAuction.setVisible(false);
+                btnEditAuction.setManaged(false);
+            }
+
+            btnDeleteAuction.setVisible(false); btnDeleteAuction.setManaged(false); // Ẩn nút Xóa
             btnBanSeller.setVisible(false);       btnBanSeller.setManaged(false);
             btnBanUser.setVisible(false);
             btnBanUser.setManaged(false);
@@ -135,21 +163,23 @@ public class MainDashboardController implements com.auction.client.network.Aucti
             btnAddItem.setManaged(false);
             cbFilter.setVisible(true);
             cbFilter.setManaged(true);
-            // Bidder có 2 lựa chọn xem
+            cbFilter.getItems().clear(); // Tránh bị dồn danh sách khi đăng xuất/đăng nhập lại
             cbFilter.getItems().addAll("Đang diễn ra", "Sản phẩm đã trúng thầu");
             cbFilter.setValue("Đang diễn ra");
-            cbFilter.setOnAction(e -> handleRefresh()); // Đổi filter thì tự động load lại bảng
+            cbFilter.setOnAction(e -> handleRefresh());
         } else if (Role.ADMIN==role) {
+            if (btnEditAuction != null) {
+                btnEditAuction.setVisible(false);
+                btnEditAuction.setManaged(false);
+            }
+
             btnDeleteAuction.setVisible(true); btnDeleteAuction.setManaged(true);
             btnBanSeller.setVisible(true);       btnBanSeller.setManaged(true);
-            btnBanUser.setVisible(true);
-            btnBanUser.setManaged(true);
-            btnAddItem.setVisible(false);
-            btnAddItem.setManaged(false);
-            cbFilter.setVisible(true);
-            cbFilter.setManaged(true);
-            cbFilter.getItems().clear();  // Xóa rác
-            cbFilter.getItems().addAll("Tất cả phiên", "Đợi", "Đang chạy","Đã kết thúc", "Đã hủy/Xóa","Thanh toán thành công");
+            btnBanUser.setVisible(true);         btnBanUser.setManaged(true);
+            btnAddItem.setVisible(false);        btnAddItem.setManaged(false);
+            cbFilter.setVisible(true);           cbFilter.setManaged(true);
+            cbFilter.getItems().clear();
+            cbFilter.getItems().addAll("Tất cả phiên", "Đợi", "Đang chạy","Đã kết thúc", "Đã hủy","Thanh toán thành công");
             cbFilter.setValue("Tất cả phiên");
             cbFilter.setOnAction(e -> handleRefresh());
         }
@@ -220,7 +250,7 @@ public class MainDashboardController implements com.auction.client.network.Aucti
                         case "Đã kết thúc":
                             SocketClient.getInstance().getAuctionsByStatus(AuctionStatus.FINISHED);
                             break;
-                        case "Đã hủy/Xóa":
+                        case "Đã hủy":
                             SocketClient.getInstance().getAuctionsByStatus(AuctionStatus.CANCELED);
                             break;
                         case "Thanh toán thành công":
@@ -294,28 +324,44 @@ public class MainDashboardController implements com.auction.client.network.Aucti
     }
 
     @FXML
-    private void handleDeleteAuction() {
-        // Lấy phiên đấu giá đang được click chọn trong bảng tableItems
+    private void handleEditAuction() {
         Auction selectedAuction = tableItems.getSelectionModel().getSelectedItem();
+        if (selectedAuction == null) return;
 
-        if (selectedAuction == null) {
-            showAlert(Alert.AlertType.WARNING, "Thông báo", "Vui lòng chọn một phiên đấu giá từ bảng để xóa!");
-            return;
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/auction/item_view.fxml"));
+            Parent root = loader.load();
+
+            // Truyền dữ liệu cũ vào form
+            ItemController controller = loader.getController();
+            controller.setEditMode(selectedAuction);
+
+            Stage stage = new Stage();
+            stage.setTitle("Sửa Thông Tin Sản Phẩm");
+            stage.setScene(new Scene(root));
+            stage.initModality(Modality.APPLICATION_MODAL);
+            stage.showAndWait();
+        } catch (Exception e) {
+            e.printStackTrace();
+            showAlert(Alert.AlertType.ERROR, "Lỗi", "Không thể mở form sửa sản phẩm!");
         }
+    }
 
-        // Hiện hộp thoại xác nhận (Confirmation Dialog) chống bấm nhầm
+    @FXML
+    private void handleDeleteAuction() {
+        Auction selectedAuction = tableItems.getSelectionModel().getSelectedItem();
+        if (selectedAuction == null) return;
+
         Alert confirmAlert = new Alert(Alert.AlertType.CONFIRMATION);
         confirmAlert.setTitle("Xác nhận xóa");
-        confirmAlert.setHeaderText("Bạn có chắc chắn muốn HỦY/XÓA phiên đấu giá này không?");
-        confirmAlert.setContentText("Sản phẩm: " + selectedAuction.getItem().getTitle() + "\nMã phiên: " + selectedAuction.getAuctionId());
+        confirmAlert.setHeaderText("Bạn có chắc chắn muốn XÓA VĨNH VIỄN phiên đấu giá này không?");
+        confirmAlert.setContentText("Sản phẩm: " + selectedAuction.getItem().getTitle());
 
         confirmAlert.showAndWait().ifPresent(response -> {
             if (response == ButtonType.OK) {
                 try {
-                    // Gọi SocketClient gửi lệnh đổi trạng thái phiên thành CANCELED (Hủy/Xóa)
-                    SocketClient.getInstance().updateAuctionStatus(selectedAuction.getAuctionId(), "CANCELED");
-                    showAlert(Alert.AlertType.INFORMATION, "Thành công", "Đã gửi yêu cầu hủy/xóa phiên đấu giá lên hệ thống!");
-                    handleRefresh(); // Tải lại bảng dữ liệu
+                    SocketClient.getInstance().deleteAuction(selectedAuction.getAuctionId());
+                    showAlert(Alert.AlertType.INFORMATION, "Thành công", "Xóa phiên đấu giá thành công!");
                 } catch (Exception e) {
                     showAlert(Alert.AlertType.ERROR, "Lỗi kết nối", "Không thể gửi lệnh xóa: " + e.getMessage());
                 }
@@ -344,16 +390,14 @@ public class MainDashboardController implements com.auction.client.network.Aucti
             if (response == ButtonType.OK) {
                 try {
                     // Gửi lệnh BAN tài khoản thông qua SocketClient mạng ngầm
-                    // Lưu ý: Đảm bảo class SocketClient của em đã định nghĩa hoặc bổ sung hàm sendBanUserRequest(sellerId) này nhé
                     SocketClient.getInstance().sendBanUserRequest(sellerId);
-                    showAlert(Alert.AlertType.INFORMATION, "Thành công", "Đã gửi yêu cầu khóa tài khoản người dùng " + sellerId + "!");
+
                 } catch (Exception e) {
                     showAlert(Alert.AlertType.ERROR, "Lỗi kết nối", "Không thể gửi lệnh ban: " + e.getMessage());
                 }
             }
         });
     }
-
 
     @Override
     public void onBidHistoryReceived(List<BidTransaction> history) {
@@ -364,6 +408,22 @@ public class MainDashboardController implements com.auction.client.network.Aucti
 
     @Override
     public void onUserListReceived(List<User> list) {}
+
+    @Override
+    public void onRefreshRequested() {
+        System.out.println("[Dashboard] Nhận được tín hiệu làm mới từ Server. Đang tự động tải lại...");
+        handleRefresh();
+    }
+
+    @Override
+    public void onTimeExtended(long auctionId, java.time.LocalDateTime newEndTime, int currentExt, int maxExt) {
+        // Đẩy tín hiệu giật ngược thời gian vào thẳng phòng đấu giá nếu đang mở
+        if (activeRoomController != null && activeRoomController.getCurrentAuctionId() == auctionId) {
+            activeRoomController.triggerAntiSnipingUI(newEndTime, currentExt, maxExt);
+        }
+        // Làm mới lại bảng bên ngoài trang chủ
+        handleRefresh();
+    }
 
     // Hàm hiển thị Popup Thanh toán (Mock Checkout)
     private void showPaymentDialog(Auction auction) {

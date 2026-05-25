@@ -270,18 +270,27 @@ public class ClientHandler implements Runnable {
 
                     case "BAN_USER":
                         try {
-                            // 🌟 SỬA TẠI ĐÂY: Client gửi lên ID dạng Long, nên Server phải đọc vào dạng Long
                             Object idObj = in.readObject();
                             if (idObj instanceof Long) {
                                 long userIdToBan = (Long) idObj;
                                 System.out.println("[Server] Nhận lệnh BAN người dùng có ID: " + userIdToBan);
+
+                                // BỔ SUNG LOGIC CHẶN BAN TRÙNG LẶP Ở ĐÂY
+                                com.auction.common.models.User targetUser = com.auction.server.repository.UserDAO.getInstance().getUserById(userIdToBan);
+                                if (targetUser == null) {
+                                    throw new Exception("Không tìm thấy người dùng này trong hệ thống!");
+                                }
+                                if (targetUser.getStatus() == com.auction.common.models.UserStatus.BANNED) {
+                                    // Nếu đã BANNED từ trước, ném ra lỗi để giao diện hiển thị Popup Thất bại
+                                    throw new Exception("Tài khoản này đã bị khóa từ trước!");
+                                }
 
                                 // Gọi hàm xử lý cập nhật trạng thái trong UserManager
                                 userManager.banUser(authService.getCurrentUser(), userIdToBan);
 
                                 synchronized (out) {
                                     // 1. Phản hồi chuỗi thành công về cho Client biết
-                                    out.writeObject("BAN_USER_SUCCESS"); // Đổi từ BAN_USERS_SUCCESS sang BAN_USER_SUCCESS cho đồng bộ
+                                    out.writeObject("BAN_USER_SUCCESS");
                                     out.reset();
                                     out.flush();
 
@@ -299,6 +308,7 @@ public class ClientHandler implements Runnable {
                             System.err.println("[Server] Lỗi xử lý BAN_USER: " + e.getMessage());
                             e.printStackTrace();
                             synchronized (out) {
+                                // 🌟 Gửi kèm câu thông báo lỗi về cho Client hiển thị Popup
                                 out.writeObject("BAN_USER_FAILED|" + e.getMessage());
                                 out.flush();
                             }
