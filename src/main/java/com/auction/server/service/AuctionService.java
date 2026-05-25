@@ -134,6 +134,37 @@ public class AuctionService {
         triggerAutoBids(auctionId);
     }
 
+    public synchronized void processUserBan(long userId) throws Exception {
+        // 1. Dùng removeIf để dọn sạch bóng Bot Zombie của User này trên mọi phiên đấu giá
+        for (java.util.List<AutoBidConfig> configs : autoBidsMap.values()) {
+            configs.removeIf(config -> config.user.getId() == userId);
+        }
+
+        // 2. Nếu là SELLER: Hủy toàn bộ phiên đang chờ, đang chạy, hoặc vừa xong chưa kịp thanh toán
+        List<Auction> sellerAuctions = auctionDAO.getAuctionsBySellerId(userId);
+        for (Auction a : sellerAuctions) {
+            if (a.getStatus() == AuctionStatus.OPEN || a.getStatus() == AuctionStatus.RUNNING || a.getStatus() == AuctionStatus.FINISHED) {
+                auctionDAO.updateAuctionStatusOnly(a.getAuctionId(), "CANCELED");
+                // Phát loa yêu cầu đóng phòng khẩn cấp nếu có ai đang xem
+                com.auction.server.network.ClientManager.getInstance().broadcast("ROOM_CLOSED|" + a.getAuctionId());
+            }
+        }
+
+        // 3. Nếu là BIDDER: Hủy các đơn họ đã trúng thầu nhưng chưa thanh toán
+        List<Auction> wonAuctions = auctionDAO.getWonAuctionsByBidderId(userId);
+        for (Auction a : wonAuctions) {
+            if (a.getStatus() == AuctionStatus.FINISHED) {
+                auctionDAO.updateAuctionStatusOnly(a.getAuctionId(), "CANCELED");
+            }
+        }
+
+        // 4. Phát lệnh truy nã: Đá văng tài khoản này khỏi hệ thống ngay lập tức
+        com.auction.server.network.ClientManager.getInstance().broadcast("FORCE_LOGOUT|" + userId);
+
+        // Cập nhật lại toàn bộ bảng cho những người còn lại
+        com.auction.server.network.ClientManager.getInstance().broadcast("REFRESH_AUCTIONS");
+    }
+
     public synchronized void cancelAutoBid(long userId, long auctionId) {
         List<AutoBidConfig> configs = autoBidsMap.get(auctionId);
         if (configs != null) {
@@ -187,6 +218,7 @@ public class AuctionService {
             BidTransaction bid = new BidTransaction(user.getId(), amount);
             bidDAO.insertBid(auctionId, bid);
             auctionDAO.updateAuction(auction);
+            String serverTime = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"));
             ClientManager.getInstance().broadcast("UPDATE_PRICE|" + auctionId + "|" + amount + "|" + user.getUsername());
             triggerAutoBids(auctionId);
         } else {
@@ -204,22 +236,27 @@ public class AuctionService {
         boolean botHasBidded = true;
         while (botHasBidded) {
             botHasBidded = false;
-            long currentLeader = auction.getWinningBid() != null ? auction.getWinningBid().getBidderId() : -1;
-            double currentPrice = auction.getCurrentHighestPrice();
 
             for (AutoBidConfig config : configs) {
+                // 1. Cập nhật người dẫn đầu và giá hiện tại NGAY TRONG vòng lặp để bot bắt sóng kịp thời
+                long currentLeader = auction.getWinningBid() != null ? auction.getWinningBid().getBidderId() : -1;
+
+                // Nếu bản thân đang là người dẫn đầu thì nhường quyền cho bot khác
                 if (config.user.getId() == currentLeader) continue;
 
+                double currentPrice = auction.getCurrentHighestPrice();
                 double nextBid = currentPrice + config.increment;
+
                 if (nextBid <= config.maxBid) {
                     boolean success = auction.placeBid(config.user.getId(), nextBid);
                     if (success) {
                         BidTransaction bid = new BidTransaction(config.user.getId(), nextBid);
                         bidDAO.insertBid(auctionId, bid);
                         auctionDAO.updateAuction(auction);
-                        ClientManager.getInstance().broadcast("UPDATE_PRICE|" + auctionId + "|" + nextBid + "|" + config.user.getUsername() + " [Auto]");
+                        String serverTime = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"));
+                        com.auction.server.network.ClientManager.getInstance().broadcast("UPDATE_PRICE|" + auctionId + "|" + nextBid + "|" + config.user.getUsername() + " [Auto]");
+
                         botHasBidded = true;
-                        break;
                     }
                 }
             }
@@ -273,7 +310,7 @@ public class AuctionService {
         if (auction == null) throw new Exception("Phiên đấu giá không tồn tại.");
 
         if (user.getRole() == Role.ADMIN) {
-            System.out.println("[SERVICE] Admin " + user.getUsername() + " đang thực thi quyền xóa tối cao cho phiên: " + auctionId);
+            System.out.println("[SERVICE] Admin đang thực thi quyền xóa tối cao cho phiên: " + auctionId);
         } else if (user.getRole() == Role.SELLER && user.getId() == auction.getSellerId()) {
             if (auction.getStatus() != AuctionStatus.OPEN && auction.getStatus() != AuctionStatus.CANCELED) {
                 throw new Exception("Bạn chỉ được phép xóa phiên đấu giá khi nó đang chờ mở (OPEN) hoặc đã bị hủy (CANCELED)!");
@@ -282,6 +319,13 @@ public class AuctionService {
             throw new Exception("Bạn không có quyền gỡ bỏ hoặc hủy phiên đấu giá này.");
         }
 
+        // 🌟 1. Đuổi tất cả người dùng đang xem phòng này ra ngoài
+        com.auction.server.network.ClientManager.getInstance().broadcast("ROOM_CLOSED|" + auctionId);
+
+        // 🌟 2. Xóa sạch thiết lập Auto-bid của phiên này trên RAM Server
+        autoBidsMap.remove(auctionId);
+
+        // 3. Tiến hành xóa khỏi Database
         auctionManager.deleteAuction(auctionId);
         auctionDAO.deleteAuction(auctionId);
         System.out.println("[SERVICE] Đã hoàn tất xóa phiên ID: " + auctionId);

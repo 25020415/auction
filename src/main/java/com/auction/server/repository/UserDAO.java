@@ -146,7 +146,6 @@ public class UserDAO{
         return null;
     }
 
-
     public List<User> getAllUsers() throws Exception {
         List<User> userList = new ArrayList<>();
         String sql = "SELECT * FROM users";

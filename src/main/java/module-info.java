@@ -21,5 +21,4 @@ module com.auction.auction {
     exports com.auction.client.ui;
     exports com.auction.client.network;
     exports com.auction.common.models;
-    exports com.auction.client; // Thêm nếu class main nằm ở đây
-}
+    exports com.auction.client;}

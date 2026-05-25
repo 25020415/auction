@@ -52,8 +52,11 @@ public class UserManager {
             throw new Exception("Bạn không thể tự khóa tài khoản của chính mình!");
         }
 
-        // Thực hiện gọi thẳng xuống DAO để update trạng thái theo ID
         userDAO.updateUserStatus(userId, UserStatus.BANNED);
+
+        // GỌI AUCTION SERVICE ĐỂ QUÉT VÀ DỌN DẸP DÂY CHUYỀN
+        AuctionService.getInstance().processUserBan(userId);
+
         System.out.println("[UserManager] Đã khóa thành công tài khoản có ID: " + userId);
     }
 

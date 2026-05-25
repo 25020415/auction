@@ -21,7 +21,6 @@ public class ItemController {
     @FXML private TextField txtTitle;
     @FXML private TextField txtDescription;
     @FXML private TextField txtStartPrice;
-    @FXML private TextField txtSellerId;
     @FXML private TextField txtExtraInfo;
     @FXML private TextField txtStartTime;
     @FXML private TextField txtDuration;
@@ -80,7 +79,6 @@ public class ItemController {
             String title = txtTitle.getText();
             String desc = txtDescription.getText();
             double price = Double.parseDouble(txtStartPrice.getText());
-            long sellerId = Long.parseLong(txtSellerId.getText());
 
             DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
             LocalDateTime startTime = LocalDateTime.parse(txtStartTime.getText(), formatter);
@@ -157,9 +155,6 @@ public class ItemController {
         txtTitle.setText(item.getTitle());
         txtDescription.setText(item.getDescription() != null ? item.getDescription() : "");
         txtStartPrice.setText(String.valueOf(auction.getStartPrice()));
-
-        txtSellerId.setText(String.valueOf(auction.getSellerId()));
-        txtSellerId.setDisable(true); // Khóa ID người bán
 
         // Xử lý thời gian
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");

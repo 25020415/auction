@@ -29,7 +29,6 @@
         </VBox>
     </StackPane>
     <TextField fx:id="txtStartPrice" promptText="Giá khởi điểm (Phải là Số)"/>
-    <TextField fx:id="txtSellerId" promptText="ID Người bán (Phải là Số)"/>
     <TextField fx:id="txtStartTime" promptText="Thời gian bắt đầu (VD: 2026-05-20 08:00)"/>
     <TextField fx:id="txtDuration" promptText="Thời gian đấu giá (phút)"/>
 

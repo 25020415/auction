@@ -212,9 +212,12 @@ public class SocketClient {
     }
 
     public void sendLogoutRequest() throws IOException {
-        if (socket != null && !socket.isClosed()) {
-            out.writeObject("LOGOUT");
-            out.flush();
+        if (out != null && socket != null && !socket.isClosed()) {
+            // Dùng synchronized để ép luồng đăng xuất phải được gửi trọn vẹn
+            synchronized(out) {
+                out.writeObject("LOGOUT");
+                out.flush();
+            }
         }
     }
 

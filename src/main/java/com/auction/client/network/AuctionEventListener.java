@@ -16,7 +16,7 @@ public interface AuctionEventListener {
     void onAuctionListReceived(List<Auction> auctions);
 
     // Sự kiện khi có ai đó đặt giá mới (Broadcast từ server)
-    void onPriceUpdated(long auctionId, double newPrice, String bidderName);
+    void onPriceUpdated(long auctionId, double newPrice, String bidderName, String timeStamp);
 
     void onBidResponse(boolean success, String message);
 
@@ -27,5 +27,11 @@ public interface AuctionEventListener {
     void onRefreshRequested();
 
     void onTimeExtended(long auctionId, java.time.LocalDateTime newEndTime, int currentExt, int maxExt);
+
+    // Sự kiện bị Admin đá văng
+    void onForceLogout(long userId);
+
+    // Sự kiện phòng bị Admin đóng khẩn cấp
+    void onRoomClosed(long auctionId);
 }
 

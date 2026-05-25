@@ -216,7 +216,7 @@ public class LoginController implements AuctionEventListener {
     }
 
     @Override
-    public void onPriceUpdated(long auctionId, double newPrice, String bidderName) {
+    public void onPriceUpdated(long auctionId, double newPrice, String bidderName, String timeStamp) {
         System.out.println("Sản phẩm " + auctionId + " có giá mới: " + newPrice + " đặt bởi: " + bidderName);
     }
 
@@ -248,4 +248,8 @@ public class LoginController implements AuctionEventListener {
 
     @Override
     public void onTimeExtended(long auctionId, java.time.LocalDateTime newEndTime, int currentExt, int maxExt) {}
+
+    @Override public void onForceLogout(long userId) {}
+
+    @Override public void onRoomClosed(long auctionId) {}
 }

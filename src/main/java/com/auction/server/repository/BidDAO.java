@@ -43,7 +43,7 @@ public class BidDAO{
                 "FROM bids b " +
                 "JOIN users u ON b.bidder_id = u.id " +
                 "WHERE b.auction_id = ? " +
-                "ORDER BY b.bid_time DESC";
+                "ORDER BY b.amount DESC";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {

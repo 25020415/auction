@@ -2,6 +2,7 @@ package com.auction.client.ui;
 
 import com.auction.client.network.SocketClient;
 import com.auction.common.models.*;
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -15,7 +16,10 @@ import java.util.List;
 public class MainDashboardController implements com.auction.client.network.AuctionEventListener {
 
     public static MainDashboardController instance;
-    private AuctionRoomController activeRoomController;
+    // Bản đồ lưu trữ danh sách các phòng đang mở (Key = AuctionId, Value = Controller của phòng đó)
+    private java.util.Map<Long, AuctionRoomController> activeRooms = new java.util.concurrent.ConcurrentHashMap<>();
+    // Biến tạm để hứng dữ liệu lịch sử ngay khi vừa mở 1 phòng mới
+    private AuctionRoomController lastOpenedRoom;
 
     @FXML private Label lblWelcome;
     @FXML private TableView<Auction> tableItems;
@@ -33,6 +37,7 @@ public class MainDashboardController implements com.auction.client.network.Aucti
     @FXML private Button btnBanSeller;
 
     private User currentUser;
+    public boolean isBannedPending = false;
 
     @FXML
     public void initialize() {
@@ -188,23 +193,36 @@ public class MainDashboardController implements com.auction.client.network.Aucti
     }
 
     private void openAuctionRoom(Auction selectedAuction) {
+        long auctionId = selectedAuction.getAuctionId();
+
+        // Chặn người dùng mở 2 cửa sổ cho cùng 1 phiên đấu giá
+        if (activeRooms.containsKey(auctionId)) {
+            showAlert(Alert.AlertType.WARNING, "Thông báo", "Bạn đang mở phòng đấu giá này rồi!");
+            return;
+        }
+
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/auction/auction_room.fxml"));
             Parent root = loader.load();
             AuctionRoomController controller = loader.getController();
             controller.setItemData(selectedAuction, String.valueOf(currentUser.getRole()));
 
-            // Lưu lại tham chiếu của phòng đang mở
-            this.activeRoomController = controller;
+            // Lưu phòng này vào Bản đồ quản lý đa phòng
+            activeRooms.put(auctionId, controller);
+            lastOpenedRoom = controller;
 
             Stage stage = new Stage();
             stage.setTitle("Phòng Đấu Giá Trực Tiếp - " + selectedAuction.getItem().getTitle());
             stage.setScene(new Scene(root));
-            stage.initModality(Modality.APPLICATION_MODAL);
-            stage.showAndWait();
 
-            // Xóa tham chiếu khi người dùng đóng phòng
-            this.activeRoomController = null;
+            // Xóa phòng khỏi bộ nhớ khi người dùng ấn nút X đóng cửa sổ
+            stage.setOnCloseRequest(event -> {
+                activeRooms.remove(auctionId);
+            });
+
+            // 🌟 ĐÃ ĐỔI: Dùng show() thay vì showAndWait() để không khóa sảnh chính
+            stage.show();
+
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -283,8 +301,7 @@ public class MainDashboardController implements com.auction.client.network.Aucti
     // ================= CÁC HÀM XỬ LÝ SỰ KIỆN REAL-TIME LẮNG NGHE TỪ SERVER =================
 
     @Override
-    public void onPriceUpdated(long auctionId, double newPrice, String bidderName) {
-        // 1. Cập nhật trực tiếp số tiền ngoài bảng danh sách trang chủ
+    public void onPriceUpdated(long auctionId, double newPrice, String bidderName, String bidTime) {
         for (Auction a : tableItems.getItems()) {
             if (a.getAuctionId() == auctionId) {
                 a.setCurrentHighestPrice(newPrice);
@@ -292,10 +309,10 @@ public class MainDashboardController implements com.auction.client.network.Aucti
                 break;
             }
         }
-
-        // 2. Nếu người dùng đang mở đúng phòng đấu giá đó, ra lệnh cho phòng cập nhật Biểu đồ & Label
-        if (activeRoomController != null && activeRoomController.getCurrentAuctionId() == auctionId) {
-            activeRoomController.triggerRealtimeUpdate(newPrice, bidderName);
+        // Bắn dữ liệu giá mới vào đúng phòng có ID tương ứng
+        AuctionRoomController room = activeRooms.get(auctionId);
+        if (room != null) {
+            room.triggerRealtimeUpdate(newPrice, bidderName, bidTime);
         }
     }
 
@@ -401,8 +418,8 @@ public class MainDashboardController implements com.auction.client.network.Aucti
 
     @Override
     public void onBidHistoryReceived(List<BidTransaction> history) {
-        if (activeRoomController != null) {
-            activeRoomController.loadBidHistory(history);
+        if (lastOpenedRoom != null) {
+            lastOpenedRoom.loadBidHistory(history);
         }
     }
 
@@ -417,41 +434,95 @@ public class MainDashboardController implements com.auction.client.network.Aucti
 
     @Override
     public void onTimeExtended(long auctionId, java.time.LocalDateTime newEndTime, int currentExt, int maxExt) {
-        // Đẩy tín hiệu giật ngược thời gian vào thẳng phòng đấu giá nếu đang mở
-        if (activeRoomController != null && activeRoomController.getCurrentAuctionId() == auctionId) {
-            activeRoomController.triggerAntiSnipingUI(newEndTime, currentExt, maxExt);
+        AuctionRoomController room = activeRooms.get(auctionId);
+        if (room != null) {
+            room.triggerAntiSnipingUI(newEndTime, currentExt, maxExt);
         }
-        // Làm mới lại bảng bên ngoài trang chủ
         handleRefresh();
+    }
+
+    // Hàm xử lý phân luồng khi có 1 phiên vừa kết thúc
+    public void handleAuctionWinner(long auctionId, long winnerId, String winnerName, String itemTitle) {
+        Platform.runLater(() -> {
+            if (currentUser == null) return;
+
+            // 1. NẾU LÀ NGƯỜI THẮNG CUỘC
+            if (currentUser.getId() == winnerId) {
+                Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+                alert.setTitle("Chúc mừng!");
+                alert.setHeaderText("Bạn đã thắng thầu: " + itemTitle);
+                alert.setContentText("Bạn có muốn thanh toán ngay bây giờ không?");
+
+                ButtonType btnPayNow = new ButtonType("Thanh toán luôn", ButtonBar.ButtonData.OK_DONE);
+                ButtonType btnPayLater = new ButtonType("Thanh toán sau", ButtonBar.ButtonData.CANCEL_CLOSE);
+                alert.getButtonTypes().setAll(btnPayNow, btnPayLater);
+
+                // Tô màu các nút
+                ((Button) alert.getDialogPane().lookupButton(btnPayNow)).setStyle("-fx-background-color: #2ecc71; -fx-text-fill: white; -fx-font-weight: bold;");
+                ((Button) alert.getDialogPane().lookupButton(btnPayLater)).setStyle("-fx-background-color: #f39c12; -fx-text-fill: white; -fx-font-weight: bold;");
+
+                alert.showAndWait().ifPresent(type -> {
+                    if (type == btnPayNow) {
+                        try {
+                            SocketClient.getInstance().updateAuctionStatus(auctionId, "PAID");
+                            showAlert(Alert.AlertType.INFORMATION, "Thanh toán thành công", "Bạn đã thanh toán cho sản phẩm " + itemTitle + "!");
+                            handleRefresh();
+                        } catch (Exception e) {}
+                    } else {
+                        showAlert(Alert.AlertType.WARNING, "Chú ý thời gian", "Bạn còn 30 phút để thanh toán sản phẩm " + itemTitle + "!");
+                    }
+                });
+            }
+            // 2. NẾU LÀ NGƯỜI THUA CUỘC (Và đang mở phòng xem trực tiếp)
+            else {
+                if (activeRooms != null && activeRooms.containsKey(auctionId)) {
+                    activeRooms.get(auctionId).showLoserNotification(winnerName, itemTitle);
+                }
+            }
+        });
     }
 
     // Hàm hiển thị Popup Thanh toán (Mock Checkout)
     private void showPaymentDialog(Auction auction) {
-        javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.CONFIRMATION);
-        alert.setTitle("Thanh toán sản phẩm");
-        alert.setHeaderText("Bạn đã trúng thầu: " + auction.getItem().getTitle());
-        alert.setContentText("Giá trúng thầu: " + auction.getCurrentHighestPrice() + " VND\n\nBạn có muốn tiến hành thanh toán không?");
+        String itemTitle = auction.getItem().getTitle();
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+        alert.setTitle("Thanh toán đơn hàng");
+        alert.setHeaderText("Thanh toán cho sản phẩm: " + itemTitle);
+        alert.setContentText("Giá trúng thầu: " + String.format("%,.0f VND", auction.getCurrentHighestPrice()));
 
-        javafx.scene.control.ButtonType btnPay = new javafx.scene.control.ButtonType("Thanh toán", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
-        javafx.scene.control.ButtonType btnCancel = new javafx.scene.control.ButtonType("Hủy đơn", javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE);
+        ButtonType btnPay = new ButtonType("Thanh toán", ButtonBar.ButtonData.OK_DONE);
+        ButtonType btnCancel = new ButtonType("Hủy", ButtonBar.ButtonData.CANCEL_CLOSE);
         alert.getButtonTypes().setAll(btnPay, btnCancel);
+
+        // Tô màu Xanh Thanh toán - Đỏ Hủy
+        ((Button) alert.getDialogPane().lookupButton(btnPay)).setStyle("-fx-background-color: #3498db; -fx-text-fill: white; -fx-font-weight: bold;");
+        ((Button) alert.getDialogPane().lookupButton(btnCancel)).setStyle("-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-font-weight: bold;");
 
         alert.showAndWait().ifPresent(type -> {
             try {
                 if (type == btnPay) {
-                    com.auction.client.network.SocketClient.getInstance().updateAuctionStatus(auction.getAuctionId(), "PAID");
+                    SocketClient.getInstance().updateAuctionStatus(auction.getAuctionId(), "PAID");
+                    showAlert(Alert.AlertType.INFORMATION, "Thanh toán thành công", "Bạn đã thanh toán cho sản phẩm " + itemTitle + "!");
+                    handleRefresh();
                 } else if (type == btnCancel) {
-                    com.auction.client.network.SocketClient.getInstance().updateAuctionStatus(auction.getAuctionId(), "CANCELED");
+                    SocketClient.getInstance().updateAuctionStatus(auction.getAuctionId(), "CANCELED");
+                    showAlert(Alert.AlertType.INFORMATION, "Đã hủy", "Đã hủy thanh toán cho sản phẩm " + itemTitle + "!");
+                    handleRefresh();
                 }
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
+            } catch (Exception e) {}
         });
-
     }
+
     @FXML
     private void handleLogout() {
         try {
+            // Báo cho Server biết để Server gạch tên khỏi danh sách Online
+            new Thread(() -> {
+                try {
+                    com.auction.client.network.SocketClient.getInstance().sendLogoutRequest();
+                } catch (Exception e) {}
+            }).start();
+
             if (lblWelcome != null && lblWelcome.getScene() != null) {
                 lblWelcome.getScene().getWindow().hide();
             }
@@ -481,6 +552,7 @@ public class MainDashboardController implements com.auction.client.network.Aucti
             stage.setScene(new Scene(root));
             stage.initModality(Modality.APPLICATION_MODAL); // Khóa màn hình chính sau lưng cho đến khi đóng popup
             stage.showAndWait();
+            com.auction.client.network.SocketClient.getInstance().setEventListener(this);
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -492,5 +564,64 @@ public class MainDashboardController implements com.auction.client.network.Aucti
         alert.setHeaderText(null);
         alert.setContentText(message);
         alert.showAndWait();
+    }
+
+    public void updateLocalAuctionStatus(long auctionId, AuctionStatus newStatus) {
+        javafx.application.Platform.runLater(() -> {
+            if (tableItems != null) {
+                for (Auction a : tableItems.getItems()) {
+                    if (a.getAuctionId() == auctionId) {
+                        a.setStatus(newStatus); // Đổi trạng thái
+                        tableItems.refresh();   // Render lại bảng ngay lập tức
+                        break;
+                    }
+                }
+            }
+        });
+    }
+
+    public void removeActiveRoom(long auctionId) {
+        if (activeRooms != null) {
+            activeRooms.remove(auctionId);
+        }
+    }
+
+    @Override
+    public void onForceLogout(long userId) {
+        if (currentUser != null && currentUser.getId() == userId) {
+            new Thread(() -> {
+                try { Thread.sleep(300); } catch (Exception e) {}
+
+                Platform.runLater(() -> {
+                    // Nếu Bidder bị ban mà đang mở các phòng đấu giá trực tiếp
+                    if (activeRooms != null && !activeRooms.isEmpty()) {
+                        isBannedPending = true; // Cắm cờ chờ xử lý đăng xuất sau
+
+                        // Copy ra một danh sách tạm để duyệt qua tránh lỗi xung đột bộ nhớ
+                        java.util.List<AuctionRoomController> rooms = new java.util.ArrayList<>(activeRooms.values());
+                        for (AuctionRoomController room : rooms) {
+                            room.forceCloseRoom(); // Gọi hàm bật popup dừng khẩn cấp trước
+                        }
+                    } else {
+                        // Nếu đang ở sảnh ngoài và không mở phòng nào thì khóa và đá văng ngay
+                        executeForceLogout();
+                    }
+                });
+            }).start();
+        }
+    }
+
+    public void executeForceLogout() {
+        showAlert(Alert.AlertType.ERROR, "Tài khoản bị khóa", "Tài khoản của bạn vừa bị Admin khóa. Bạn sẽ bị đăng xuất ngay lập tức!");
+        handleLogout();
+    }
+
+    @Override
+    public void onRoomClosed(long auctionId) {
+        AuctionRoomController room = activeRooms.get(auctionId);
+        if (room != null) {
+            room.forceCloseRoom();
+        }
+        handleRefresh();
     }
 }

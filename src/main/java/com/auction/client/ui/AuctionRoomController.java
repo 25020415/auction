@@ -31,6 +31,7 @@ public class AuctionRoomController {
     private double currentHighestPrice = 0;
     private SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm:ss");
     private boolean isAutoBidEnabled = false;
+    public boolean isClosedAlertShowing = false;
     @FXML private Label lblItemType;
     @FXML private Label lblWarranty, lblArtist, lblBrand;
     @FXML private javafx.scene.layout.HBox boxElectronics, boxArt, boxVehicle;
@@ -142,18 +143,24 @@ public class AuctionRoomController {
                 lblTimeLeft.setStyle("-fx-text-fill: #e67e22; -fx-background-color: white; -fx-padding: 5 15; -fx-background-radius: 5; -fx-font-weight: bold; -fx-font-size: 16px;");
             } else {
                 currentAuction.setStatus(com.auction.common.models.AuctionStatus.RUNNING);
+                // Ép sảnh chính cập nhật ngay lập tức thành RUNNING
+                if (com.auction.client.ui.MainDashboardController.instance != null) {
+                    com.auction.client.ui.MainDashboardController.instance.updateLocalAuctionStatus(currentAuctionId, com.auction.common.models.AuctionStatus.RUNNING);
+                }
             }
         }
 
         if (currentAuction.getStatus() == com.auction.common.models.AuctionStatus.RUNNING) {
             if (now.isBefore(currentAuction.getEndTime())) {
                 java.time.Duration duration = java.time.Duration.between(now, currentAuction.getEndTime());
-
                 lblTimeLeft.setText("Thời gian còn: " + formatDuration(duration));
-
                 lblTimeLeft.setStyle("-fx-text-fill: #e74c3c; -fx-background-color: white; -fx-padding: 5 15; -fx-background-radius: 5; -fx-font-weight: bold; -fx-font-size: 16px;");
             } else {
                 currentAuction.setStatus(com.auction.common.models.AuctionStatus.FINISHED);
+                // 🌟 MỚI: Ép sảnh chính cập nhật ngay lập tức thành ĐÃ KẾT THÚC
+                if (com.auction.client.ui.MainDashboardController.instance != null) {
+                    com.auction.client.ui.MainDashboardController.instance.updateLocalAuctionStatus(currentAuctionId, com.auction.common.models.AuctionStatus.FINISHED);
+                }
             }
         }
 
@@ -333,9 +340,9 @@ public class AuctionRoomController {
         }
     }
 
-    public void triggerRealtimeUpdate(double newPrice, String bidderName) {
+    public void triggerRealtimeUpdate(double newPrice, String bidderName, String bidTime) {
         Platform.runLater(() -> {
-            updatePriceOnUI(newPrice, bidderName);
+            updatePriceOnUI(newPrice, bidderName, bidTime);
         });
     }
 
@@ -343,15 +350,14 @@ public class AuctionRoomController {
         return currentAuctionId;
     }
 
-    private void updatePriceOnUI(double newPrice, String bidderName) {
+    private void updatePriceOnUI(double newPrice, String bidderName, String bidTime) {
         currentHighestPrice = newPrice;
         lblCurrentPrice.setText(String.format("%,.0f VND", newPrice));
         lblHighestBidder.setText("Bởi: " + bidderName);
 
-        String currentTime = timeFormat.format(new Date());
-
-        priceSeries.getData().add(new XYChart.Data<>(currentTime, newPrice));
-        listBidHistory.getItems().add(0, "[" + currentTime + "] " + bidderName + " vừa đặt " + String.format("%,.0f VND", newPrice));
+        // 🌟 ĐÃ SỬA: Thay thế dòng String currentTime = timeFormat.format(new Date()); bằng bidTime của Server
+        priceSeries.getData().add(new XYChart.Data<>(bidTime, newPrice));
+        listBidHistory.getItems().add(0, "[" + bidTime + "] " + bidderName + " vừa đặt " + String.format("%,.0f VND", newPrice));
     }
 
     public void triggerAntiSnipingUI(java.time.LocalDateTime newEndTime, int currentExt, int maxExt) {
@@ -366,6 +372,72 @@ public class AuctionRoomController {
                 try { Thread.sleep(4000); } catch (Exception ignored) {}
                 Platform.runLater(() -> lblAntiSnipeAlert.setVisible(false));
             }).start();
+        });
+    }
+
+    // Hiển thị thông báo người thắng cho những người chơi khác trong phòng
+    public void showLoserNotification(String winnerName, String itemTitle) {
+        Platform.runLater(() -> {
+            // Khóa giao diện phòng
+            if (countdownTimer != null) countdownTimer.stop();
+            lblTimeLeft.setText("Đã kết thúc");
+            if (biddingSection != null) biddingSection.setVisible(false);
+
+            // Bắn Popup
+            javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION);
+            alert.setTitle("Kết thúc phiên đấu giá");
+            alert.setHeaderText("Phiên đấu giá đã kết thúc!");
+            alert.setContentText("Người dùng '" + winnerName + "' đã thắng sản phẩm " + itemTitle + ".");
+            alert.show();
+        });
+    }
+
+    public void forceCloseRoom() {
+        Platform.runLater(() -> {
+            // Đánh dấu cờ là thông báo hủy phòng ĐANG HIỆN
+            isClosedAlertShowing = true;
+
+            if (countdownTimer != null) countdownTimer.stop();
+            lblTimeLeft.setText("BỊ HỦY BỞI ADMIN");
+            lblTimeLeft.setStyle("-fx-text-fill: white; -fx-background-color: #c0392b; -fx-padding: 5 15; -fx-background-radius: 5; -fx-font-weight: bold; -fx-font-size: 16px;");
+
+            if (biddingSection != null) {
+                biddingSection.setVisible(false);
+                biddingSection.setManaged(false);
+            }
+
+            // Hiện popup hủy phòng (Tiến trình sẽ bị chặn đứng tại dòng này cho đến khi user bấm OK)
+            javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.WARNING);
+            alert.setTitle("Thông báo khẩn");
+            alert.setHeaderText("Phiên đấu giá đã bị dừng khẩn cấp!");
+            alert.setContentText("Phiên đấu giá này vừa bị Admin gỡ bỏ, hoặc tài khoản của bạn/người bán đã bị khóa.");
+            alert.getDialogPane().setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
+            alert.getDialogPane().setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+            alert.showAndWait();
+
+            // Sau khi user bấm OK, tắt cờ và đóng cửa sổ phòng
+            isClosedAlertShowing = false;
+            forceCloseStage();
+
+            // KIỂM TRA LỆNH BAN TREO: Nếu user này đang bị Ban ngầm, giờ mới nổ thông báo đăng xuất
+            if (MainDashboardController.instance != null && MainDashboardController.instance.isBannedPending) {
+                MainDashboardController.instance.executeForceLogout();
+            }
+        });
+    }
+
+    public void forceCloseStage() {
+        Platform.runLater(() -> {
+            if (lblCurrentPrice != null && lblCurrentPrice.getScene() != null) {
+                javafx.stage.Window window = lblCurrentPrice.getScene().getWindow();
+                if (window != null) {
+                    window.hide();
+                }
+            }
+            // Tự động báo về sảnh chính để xóa mã phòng này khỏi bộ nhớ RAM Client
+            if (MainDashboardController.instance != null) {
+                MainDashboardController.instance.removeActiveRoom(currentAuctionId);
+            }
         });
     }
 }

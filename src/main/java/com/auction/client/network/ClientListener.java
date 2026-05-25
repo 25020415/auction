@@ -135,9 +135,10 @@ public class ClientListener implements Runnable {
             case "UPDATE_PRICE":
                 long auctionId = Long.parseLong(parts[1]);
                 double newPrice = Double.parseDouble(parts[2]);
-                // Lấy thêm tên người đặt giá (parts[3]), nếu không có thì để mặc định là System
                 String bidderName = parts.length > 3 ? parts[3] : "System";
-                Platform.runLater(() -> listener.onPriceUpdated(auctionId, newPrice, bidderName));
+                String bidTime = parts.length > 4 ? parts[4] : java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"));
+
+                Platform.runLater(() -> listener.onPriceUpdated(auctionId, newPrice, bidderName, bidTime));
                 break;
 
             case "BID_HISTORY_SUCCESS":
@@ -185,11 +186,6 @@ public class ClientListener implements Runnable {
 
             case "UPDATE_STATUS_SUCCESS":
                 Platform.runLater(() -> {
-                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION);
-                    alert.setTitle("Thành công");
-                    alert.setHeaderText(null);
-                    alert.setContentText("Cập nhật trạng thái thành công!");
-                    alert.showAndWait();
                     // Load lại bảng
                     if (MainDashboardController.instance != null) {
                         MainDashboardController.instance.handleRefresh();
@@ -197,13 +193,26 @@ public class ClientListener implements Runnable {
                 });
                 break;
             case "UPDATE_STATUS_FAILED":
+                String statusErr = parts.length > 1 ? parts[1] : "Không thể cập nhật trạng thái!";
                 Platform.runLater(() -> {
                     javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
-                    alert.setTitle("Lỗi");
+                    alert.setTitle("Lỗi giao dịch");
                     alert.setHeaderText(null);
-                    alert.setContentText("Không thể cập nhật trạng thái!");
-                    alert.show();
+                    alert.setContentText(statusErr); // Hiện thông báo lỗi chi tiết
+                    alert.showAndWait();
                 });
+                break;
+
+            case "AUCTION_WINNER":
+                if (parts.length >= 5) {
+                    long aucId = Long.parseLong(parts[1]);
+                    long winId = Long.parseLong(parts[2]);
+                    String winName = parts[3];
+                    String title = parts[4];
+                    if (com.auction.client.ui.MainDashboardController.instance != null) {
+                        com.auction.client.ui.MainDashboardController.instance.handleAuctionWinner(aucId, winId, winName, title);
+                    }
+                }
                 break;
 
             case "BAN_USER_SUCCESS":
@@ -268,6 +277,24 @@ public class ClientListener implements Runnable {
                 } catch (Exception e) {
                     System.err.println("Lỗi đọc dữ liệu gia hạn: " + e.getMessage());
                 }
+                break;
+
+            case "FORCE_LOGOUT":
+                try {
+                    long bannedUserId = Long.parseLong(parts[1]);
+                    Platform.runLater(() -> {
+                        if (listener != null) listener.onForceLogout(bannedUserId);
+                    });
+                } catch (Exception e) {}
+                break;
+
+            case "ROOM_CLOSED":
+                try {
+                    long closedAuctionId = Long.parseLong(parts[1]);
+                    Platform.runLater(() -> {
+                        if (listener != null) listener.onRoomClosed(closedAuctionId);
+                    });
+                } catch (Exception e) {}
                 break;
 
             default:
