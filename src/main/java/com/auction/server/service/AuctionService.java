@@ -38,72 +38,7 @@ public class AuctionService {
         private static final AuctionService INSTANCE = new AuctionService();
     }
 
-    private AuctionService() {
-        startRealtimeClock();
-    }
-
-    private void startRealtimeClock() {
-        Thread clockThread = new Thread(() -> {
-            while (true) {
-                try {
-                    Thread.sleep(1000); // Quét 1 giây 1 lần
-                    checkAndUpdateTimeStatus();
-                } catch (InterruptedException e) {
-                    break;
-                } catch (Exception e) {
-                    // 🌟 Đã bọc lỗi: Nếu đồng hồ ngầm bị lỗi nó sẽ in ra đây chứ không chết ngầm nữa
-                    System.err.println("[LỖI ĐỒNG HỒ NGẦM]: " + e.getMessage());
-                }
-            }
-        });
-        clockThread.setDaemon(true);
-        clockThread.start();
-        System.out.println("[AuctionService] Đã kích hoạt Đồng hồ hệ thống tự động!");
-    }
-
-    private synchronized void checkAndUpdateTimeStatus() throws Exception {
-        List<Auction> runningAuctions = auctionDAO.getAllRunningAuctions();
-        LocalDateTime now = LocalDateTime.now();
-        boolean hasChanged = false;
-
-        for (Auction a : runningAuctions) {
-            try {
-                // 1. Mở phiên khi đến giờ
-                if (a.getStatus() == AuctionStatus.OPEN && !now.isBefore(a.getStartTime())) {
-                    a.setStatus(AuctionStatus.RUNNING);
-                    auctionDAO.updateAuctionStatusOnly(a.getAuctionId(), "RUNNING"); // 🌟 Dùng hàm updateStatusOnly cho an toàn
-                    hasChanged = true;
-                    System.out.println("[Server] Phiên " + a.getAuctionId() + " tự động MỞ CỬA.");
-                }
-                // 2. Đóng phiên khi hết giờ
-                else if (a.getStatus() == AuctionStatus.RUNNING && !now.isBefore(a.getEndTime())) {
-                    if (a.getWinningBid() != null) {
-                        a.setStatus(AuctionStatus.FINISHED);
-                        auctionDAO.updateAuctionStatusOnly(a.getAuctionId(), "FINISHED");
-                        hasChanged = true;
-                        try {
-                            User winner = com.auction.server.repository.UserDAO.getInstance().getUserById(a.getWinningBid().getBidderId());
-                            if (winner != null) {
-                                ClientManager.getInstance().broadcast("AUCTION_WINNER|" + a.getAuctionId() + "|" + winner.getUsername() + " đã thắng thầu");
-                            }
-                        } catch(Exception ignored) {}
-                    } else {
-                        a.setStatus(AuctionStatus.CANCELED);
-                        auctionDAO.updateAuctionStatusOnly(a.getAuctionId(), "CANCELED");
-                        hasChanged = true;
-                        ClientManager.getInstance().broadcast("AUCTION_NO_WINNER|" + a.getAuctionId());
-                        System.out.println("[Server] Phiên " + a.getAuctionId() + " ế hàng -> Đã chuyển sang CANCELED!");
-                    }
-                }
-            } catch (Exception e) {
-                System.err.println("[LỖI XỬ LÝ PHIÊN " + a.getAuctionId() + "]: " + e.getMessage());
-            }
-        }
-
-        if (hasChanged) {
-            ClientManager.getInstance().broadcast("REFRESH_AUCTIONS");
-        }
-    }
+    private AuctionService() {}
 
     public static AuctionService getInstance() {
         return Holder.INSTANCE;

@@ -362,8 +362,23 @@ public class AuctionRoomController {
 
     public void triggerAntiSnipingUI(java.time.LocalDateTime newEndTime, int currentExt, int maxExt) {
         Platform.runLater(() -> {
-            // Giật ngược thời gian của phòng, vòng lặp đếm ngược sẽ tự động tính toán lại
             currentAuction.setEndTime(newEndTime);
+
+            if (currentAuction.getStatus() == com.auction.common.models.AuctionStatus.FINISHED) {
+                currentAuction.setStatus(com.auction.common.models.AuctionStatus.RUNNING);
+
+                // Đồng bộ trạng thái RUNNING ngược lại cho Sảnh chính
+                if (com.auction.client.ui.MainDashboardController.instance != null) {
+                    com.auction.client.ui.MainDashboardController.instance.updateLocalAuctionStatus(currentAuctionId, com.auction.common.models.AuctionStatus.RUNNING);
+                }
+
+                // KÍCH HOẠT LẠI ĐỒNG HỒ CHẠY TIẾP
+                startCountdownTimer();
+                if (biddingSection != null) {
+                    biddingSection.setVisible(true);
+                    biddingSection.setManaged(true);
+                }
+            }
 
             lblAntiSnipeAlert.setText("Đã gia hạn thêm thời gian! (" + currentExt + "/" + maxExt + ")");
             lblAntiSnipeAlert.setVisible(true);

@@ -457,9 +457,14 @@ public class MainDashboardController implements com.auction.client.network.Aucti
                 ButtonType btnPayLater = new ButtonType("Thanh toán sau", ButtonBar.ButtonData.CANCEL_CLOSE);
                 alert.getButtonTypes().setAll(btnPayNow, btnPayLater);
 
-                // Tô màu các nút
-                ((Button) alert.getDialogPane().lookupButton(btnPayNow)).setStyle("-fx-background-color: #2ecc71; -fx-text-fill: white; -fx-font-weight: bold;");
-                ((Button) alert.getDialogPane().lookupButton(btnPayLater)).setStyle("-fx-background-color: #f39c12; -fx-text-fill: white; -fx-font-weight: bold;");
+                Button btnNow = (Button) alert.getDialogPane().lookupButton(btnPayNow);
+                Button btnLater = (Button) alert.getDialogPane().lookupButton(btnPayLater);
+                if (btnNow != null) {
+                    btnNow.setStyle("-fx-background-color: #2ecc71; -fx-text-fill: white; -fx-font-weight: bold;");
+                }
+                if (btnLater != null) {
+                    btnLater.setStyle("-fx-background-color: #f39c12; -fx-text-fill: white; -fx-font-weight: bold;");
+                }
 
                 alert.showAndWait().ifPresent(type -> {
                     if (type == btnPayNow) {
@@ -494,9 +499,14 @@ public class MainDashboardController implements com.auction.client.network.Aucti
         ButtonType btnCancel = new ButtonType("Hủy", ButtonBar.ButtonData.CANCEL_CLOSE);
         alert.getButtonTypes().setAll(btnPay, btnCancel);
 
-        // Tô màu Xanh Thanh toán - Đỏ Hủy
-        ((Button) alert.getDialogPane().lookupButton(btnPay)).setStyle("-fx-background-color: #3498db; -fx-text-fill: white; -fx-font-weight: bold;");
-        ((Button) alert.getDialogPane().lookupButton(btnCancel)).setStyle("-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-font-weight: bold;");
+        Button btnP = (Button) alert.getDialogPane().lookupButton(btnPay);
+        Button btnC = (Button) alert.getDialogPane().lookupButton(btnCancel);
+        if (btnP != null) {
+            btnP.setStyle("-fx-background-color: #3498db; -fx-text-fill: white; -fx-font-weight: bold;");
+        }
+        if (btnC != null) {
+            btnC.setStyle("-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-font-weight: bold;");
+        }
 
         alert.showAndWait().ifPresent(type -> {
             try {
