@@ -297,6 +297,13 @@ public class ClientListener implements Runnable {
                 } catch (Exception e) {}
                 break;
 
+            case "EDIT_SUCCESS":
+                System.out.println("[ClientListener] Server báo sửa thành công! Đang đóng cửa sổ...");
+
+                // Gọi hàm của ItemController để tự đóng màn hình sửa
+                ItemController.closeWindow();
+                break;
+
             default:
                 System.out.println("[ClientListener] Thông điệp chưa phân loại: " + msg);
                 break;

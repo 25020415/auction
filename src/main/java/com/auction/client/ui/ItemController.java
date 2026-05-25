@@ -1,5 +1,6 @@
 package com.auction.client.ui;
 
+import com.auction.common.models.AuctionStatus;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.layout.VBox;
@@ -7,7 +8,10 @@ import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import com.auction.common.models.Item;
 import com.auction.common.models.ItemFactory;
+
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
 public class ItemController {
@@ -21,8 +25,14 @@ public class ItemController {
     @FXML private TextField txtTitle;
     @FXML private TextField txtDescription;
     @FXML private TextField txtStartPrice;
-    @FXML private TextField txtExtraInfo;
-    @FXML private TextField txtStartTime;
+    @FXML
+    private DatePicker dpStartDate;
+
+    @FXML
+    private Spinner<Integer> spStartHour;
+
+    @FXML
+    private Spinner<Integer> spStartMinute;
     @FXML private TextField txtDuration;
     @FXML private Label lblStatus;
     @FXML private Label lblHeader;
@@ -40,7 +50,23 @@ public class ItemController {
 
     @FXML
     public void initialize() {
+
         cbType.getItems().addAll("ART", "ELECTRONICS", "VEHICLE");
+        dpStartDate.setValue(LocalDate.now());
+        LocalTime now = LocalTime.now();
+        int currentHour = now.getHour();
+        int currentMinute = now.getMinute();
+
+        SpinnerValueFactory<Integer> hourFactory =
+                new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 23, currentHour);
+        spStartHour.setValueFactory(hourFactory);
+
+        // 4. Cấu hình Spinner Phút (từ 0 đến 59, mặc định là phút hiện tại)
+        SpinnerValueFactory<Integer> minuteFactory =
+                new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 59, currentMinute);
+        spStartMinute.setValueFactory(minuteFactory);
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
     }
 
     @FXML
@@ -80,17 +106,38 @@ public class ItemController {
             String desc = txtDescription.getText();
             double price = Double.parseDouble(txtStartPrice.getText());
 
-            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-            LocalDateTime startTime = LocalDateTime.parse(txtStartTime.getText(), formatter);
+            LocalDate date = dpStartDate.getValue();
+            int hour = spStartHour.getValue();
+            int minute = spStartMinute.getValue();
 
-            if (startTime.isBefore(LocalDateTime.now())) {
-                lblStatus.setText("Lỗi: Thời gian bắt đầu phải sau thời gian hiện tại!");
+            if (date == null) {
+                lblStatus.setText("Vui lòng chọn ngày bắt đầu!");
                 lblStatus.setTextFill(Color.RED);
                 return;
             }
 
+            // Gộp ngày, giờ, phút lại thành đối tượng LocalDateTime
+            LocalDateTime startTime = LocalDateTime.of(date, LocalTime.of(hour, minute));
             long durationMinutes = Long.parseLong(txtDuration.getText());
             LocalDateTime endTime = startTime.plusMinutes(durationMinutes);
+
+            LocalDateTime now = LocalDateTime.now();
+            if (isEditMode) {
+                // Nếu thời gian bắt đầu đã nằm ở quá khứ so với thời điểm bấm nút -> Đã kích hoạt/Chạy rồi!
+                if (startTime.isBefore(now)) {
+                    lblStatus.setText("Lỗi: Phiên đấu giá đã hoặc đang bắt đầu chạy, không thể sửa nữa!");
+                    lblStatus.setTextFill(Color.RED);
+                    return; // 🛑 CHẶN ĐỨNG LUỒNG: Thoát luôn tại đây, không tạo Thread, không gửi gói tin lên Server!
+                }
+            }else {
+                // Thêm mới sản phẩm
+                if (startTime.isBefore(now)) {
+                    lblStatus.setText("Lỗi: Thời gian bắt đầu phải sau thời gian hiện tại!");
+                    lblStatus.setTextFill(Color.RED);
+                    return;
+                }
+            }
+
             String extraInfo="";
             if ("ELECTRONICS".equalsIgnoreCase(type)) {                int warranty = Integer.parseInt(txtWarrantyMonths.getText().trim());
                 extraInfo  = "{\"warrantyMonths\":" + warranty + "}";
@@ -127,10 +174,6 @@ public class ItemController {
                     });
                 }
             }).start();
-
-        } catch (java.time.format.DateTimeParseException dtpe) {
-            lblStatus.setText("Lỗi: Nhập sai định dạng thời gian (VD: 2026-05-20 08:00)");
-            lblStatus.setTextFill(Color.RED);
         } catch (NumberFormatException e) {
             lblStatus.setText("Lỗi nhập liệu: Giá tiền, ID và Số phút phải là SỐ!");
             lblStatus.setTextFill(Color.RED);
@@ -140,25 +183,32 @@ public class ItemController {
         }
     }
     public void setEditMode(com.auction.common.models.Auction auction) {
-        this.isEditMode = true;
+        lblHeader.setText("SỬA THÔNG TIN SẢN PHẨM"); // Thay txtHeaderTitle bằng tên ID Label tiêu đề của em
+        btnSubmit.setText("Lưu thay đổi");
         this.editAuctionId = auction.getAuctionId();
 
-        lblHeader.setText("SỬA THÔNG TIN SẢN PHẨM");
-        btnSubmit.setText("Lưu thay đổi");
+        this.isEditMode = true;
+        javafx.application.Platform.runLater(() -> {
+                    lblHeader.setText("SỬA THÔNG TIN SẢN PHẨM");
+                    btnSubmit.setText("Lưu thay đổi");
+                    cbType.setDisable(true);
+                });
 
-        com.auction.common.models.Item item = auction.getItem();
-
+        Item item = auction.getItem();
+        if (item == null) return;
         // Đổ dữ liệu & Khóa danh mục
         cbType.setValue(item.getType() != null ? item.getType().toUpperCase() : "ART");
-        cbType.setDisable(true);
-
         txtTitle.setText(item.getTitle());
         txtDescription.setText(item.getDescription() != null ? item.getDescription() : "");
         txtStartPrice.setText(String.valueOf(auction.getStartPrice()));
 
         // Xử lý thời gian
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-        txtStartTime.setText(auction.getStartTime().format(formatter));
+        LocalDateTime startDateTime = auction.getStartTime();
+        if (startDateTime != null) {
+            dpStartDate.setValue(startDateTime.toLocalDate()); // Đổ Ngày
+            spStartHour.getValueFactory().setValue(startDateTime.getHour()); // Đổ Giờ
+            spStartMinute.getValueFactory().setValue(startDateTime.getMinute()); // Đổ Phút
+        }
         long duration = java.time.Duration.between(auction.getStartTime(), auction.getEndTime()).toMinutes();
         txtDuration.setText(String.valueOf(duration));
 
@@ -174,5 +224,13 @@ public class ItemController {
             // Giả định dùng getBrand() theo logic cũ của bạn
             txtBrand.setText(((com.auction.common.models.Vehicle) item).getBrand());
         }
+    }
+    public static void closeWindow() {
+        javafx.application.Platform.runLater(() -> {
+            if (currentStage != null) {
+                currentStage.close(); // Tắt màn hình
+                currentStage = null;  // Xóa cache stage để tránh rò rỉ bộ nhớ
+            }
+        });
     }
 }

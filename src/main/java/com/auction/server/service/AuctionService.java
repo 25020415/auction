@@ -245,7 +245,7 @@ public class AuctionService {
         if (auction == null) throw new Exception("Phiên đấu giá không tồn tại.");
 
         if (user.getRole() == Role.ADMIN) {
-            System.out.println("[SERVICE] Admin đang thực thi quyền xóa tối cao cho phiên: " + auctionId);
+            System.out.println("[SERVICE] Admin xóa tối cao cho phiên: " + auctionId);
         } else if (user.getRole() == Role.SELLER && user.getId() == auction.getSellerId()) {
             if (auction.getStatus() != AuctionStatus.OPEN && auction.getStatus() != AuctionStatus.CANCELED) {
                 throw new Exception("Bạn chỉ được phép xóa phiên đấu giá khi nó đang chờ mở (OPEN) hoặc đã bị hủy (CANCELED)!");
@@ -280,8 +280,8 @@ public class AuctionService {
         if (auction.getSellerId() != user.getId()) {
             throw new Exception("Bạn không có quyền chỉnh sửa thông tin sản phẩm này!");
         }
-
-        if (auction.getStatus() != AuctionStatus.OPEN) {
+        LocalDateTime now = LocalDateTime.now();
+        if (auction.getStatus() != AuctionStatus.OPEN || (auction.getStartTime() != null && now.isAfter(auction.getStartTime()))) {
             throw new Exception("Chỉ được phép sửa thông tin khi phiên đấu giá đang chờ mở (OPEN)!");
         }
 
@@ -294,4 +294,6 @@ public class AuctionService {
         auctionDAO.updateFullAuctionDetails(auction);
         System.out.println("[SERVICE] Người dùng " + user.getUsername() + " đã cập nhật thành công phiên ID: " + auctionId);
     }
+
+
 }

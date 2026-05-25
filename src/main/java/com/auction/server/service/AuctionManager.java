@@ -17,10 +17,12 @@ public class AuctionManager {
     private static final Logger logger = Logger.getLogger(AuctionManager.class.getName());
     // Bộ đếm giờ ngầm (Worker) chạy độc lập để đếm ngược 30 phút thanh toán
     private static final java.util.concurrent.ScheduledExecutorService scheduler = java.util.concurrent.Executors.newScheduledThreadPool(5);
+
     // Singleton - Holder pattern (thread-safe, lazy)
     private static class Holder {
         private static final AuctionManager INSTANCE = new AuctionManager();
     }
+
     public static AuctionManager getInstance() {
         return Holder.INSTANCE;
     }
@@ -30,9 +32,9 @@ public class AuctionManager {
         loadPendingAuctions();
     }
 
-    public void startAuction(long auctionId) throws Exception{
+    public void startAuction(long auctionId) throws Exception {
         Auction auction = auctionDAO.getAuctionById(auctionId);
-        if (auction==null){
+        if (auction == null) {
             throw new Exception("Không tìm thấy phiên đấu giá để bắt đầu!");
         }
         auction.startAuction();
@@ -93,7 +95,8 @@ public class AuctionManager {
                                         ClientManager.getInstance().broadcast("REFRESH_AUCTIONS");
                                         System.out.println("[Auto-Worker] Đã tự động hủy phiên " + finalAucId + " do quá 30 phút không thanh toán!");
                                     }
-                                } catch (Exception e) {}
+                                } catch (Exception e) {
+                                }
                             }, 30, java.util.concurrent.TimeUnit.MINUTES);
                         }
                         ClientManager.getInstance().broadcast("REFRESH_AUCTIONS");
@@ -106,36 +109,12 @@ public class AuctionManager {
     }
 
     public void deleteAuction(long auctionId) throws Exception {
-        Auction  auction = auctionDAO.getAuctionById(auctionId);
-        if (auction==null){
+        Auction auction = auctionDAO.getAuctionById(auctionId);
+        if (auction == null) {
             throw new Exception("Không tồn tại phiên đấu giá này");
         }
         auctionDAO.updateAuctionStatus(auctionId, AuctionStatus.CANCELED);
         System.out.println("[AuctionManager] Đã xóa phiên đấu giá ID: " + auctionId);
-
-        ClientManager.getInstance().broadcast("REFRESH_AUCTIONS");
-    }
-
-    public void updateAuctionStatus(long auctionId, AuctionStatus status) throws Exception {
-        // 1. Đọc dữ liệu thời gian thực hiện tại từ Database lên để kiểm tra
-        Auction auction = auctionDAO.getAuctionById(auctionId);
-        if (auction == null) {
-            throw new Exception("Phiên đấu giá không tồn tại trên hệ thống!");
-        }
-
-        // 2. CHỐT CHẶN BẢO MẬT: Nếu khách bấm THANH TOÁN (PAID) nhưng phiên đã bị HỦY (CANCELED) do Ban Seller
-        if (status == AuctionStatus.PAID && auction.getStatus() == AuctionStatus.CANCELED) {
-            throw new Exception("Giao dịch thất bại: Phiên đấu giá này đã bị hủy bỏ hoặc tài khoản Người bán đã bị khóa!");
-        }
-
-        // 3. CHỐT CHẶN TỔNG QUÁT: Chỉ cho phép THANH TOÁN khi phiên đang thực sự chờ thanh toán (FINISHED)
-        if (status == AuctionStatus.PAID && auction.getStatus() != AuctionStatus.FINISHED) {
-            throw new Exception("Thao tác không hợp lệ: Phiên đấu giá không ở trạng thái chờ thanh toán!");
-        }
-
-        // Nếu vượt qua các chốt chặn trên thì mới cho phép cập nhật vào DB
-        auctionDAO.updateAuctionStatus(auctionId, status);
-        System.out.println("[AuctionManager] Đã cập nhật trạng thái phiên đấu giá ID: " + auctionId + " thành " + status);
 
         ClientManager.getInstance().broadcast("REFRESH_AUCTIONS");
     }

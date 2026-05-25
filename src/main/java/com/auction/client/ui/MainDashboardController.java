@@ -3,6 +3,7 @@ package com.auction.client.ui;
 import com.auction.client.network.SocketClient;
 import com.auction.common.models.*;
 import javafx.application.Platform;
+import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -11,6 +12,8 @@ import javafx.scene.control.*;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public class MainDashboardController implements com.auction.client.network.AuctionEventListener {
@@ -115,22 +118,39 @@ public class MainDashboardController implements com.auction.client.network.Aucti
 
         if (tableItems != null) {
             tableItems.getSelectionModel().selectedItemProperty().addListener((obs, oldSelection, newSelection) -> {
-                if (newSelection != null && currentUser != null) {
+                javafx.application.Platform.runLater(() -> {
+                    if (currentUser == null) return;
+                    if (newSelection == null) {
+                        if (btnEditAuction != null) {
+                            btnEditAuction.setMouseTransparent(true);
+                            btnEditAuction.setOpacity(0.4);
+                            btnEditAuction.setTooltip(null);
+                        }
+
+                        if (btnDeleteAuction != null) {
+                            btnDeleteAuction.setMouseTransparent(true);
+                            btnDeleteAuction.setOpacity(0.4);
+                            btnDeleteAuction.setTooltip(null);
+
+                        }
+                        return;
+                    }
 
                     if (currentUser.getRole() == Role.ADMIN) {
                         // Admin: Luôn bật nút Xóa và khóa chết nút Sửa
-                        if (btnDeleteAuction != null) btnDeleteAuction.setDisable(false);
-                        if (btnEditAuction != null) btnEditAuction.setDisable(true);
+                        if (btnDeleteAuction != null) {
+                            btnDeleteAuction.setMouseTransparent(false);
+                            btnDeleteAuction.setOpacity(1.0);
+                        }
+                        if (btnEditAuction != null) {
+                            btnEditAuction.setMouseTransparent(true);
+                            btnEditAuction.setOpacity(0.4);
+                        }
 
                     } else if (currentUser.getRole() == Role.SELLER) {
-                        // Seller: Thao tác theo trạng thái phiên công bằng
-                        boolean canDelete = (newSelection.getStatus() == AuctionStatus.OPEN || newSelection.getStatus() == AuctionStatus.CANCELED);
-                        boolean canEdit = (newSelection.getStatus() == AuctionStatus.OPEN);
-
-                        if (btnDeleteAuction != null) btnDeleteAuction.setDisable(!canDelete);
-                        if (btnEditAuction != null) btnEditAuction.setDisable(!canEdit);
+                        checkTimeAndDisableButtons(newSelection);
                     }
-                }
+                });
             });
         }
     }
@@ -147,19 +167,18 @@ public class MainDashboardController implements com.auction.client.network.Aucti
             btnDeleteAuction.setVisible(true); btnDeleteAuction.setManaged(true);
 
             // Khóa mờ nút đi, chỉ khi click vào 1 dòng trạng thái OPEN mới bật lên
-            btnEditAuction.setDisable(true);
-            btnDeleteAuction.setDisable(true);
+            btnEditAuction.setMouseTransparent(true);
+            btnEditAuction.setOpacity(0.4);
+            btnDeleteAuction.setMouseTransparent(true);
+            btnDeleteAuction.setOpacity(0.4);
 
             btnBanSeller.setVisible(false);    btnBanSeller.setManaged(false);
             btnBanUser.setVisible(false);      btnBanUser.setManaged(false);
             btnAddItem.setVisible(true);       btnAddItem.setManaged(true);
             cbFilter.setVisible(false);        cbFilter.setManaged(false);
         } else if (Role.BIDDER==role) {
-            if (btnEditAuction != null) {
-                btnEditAuction.setVisible(false);
-                btnEditAuction.setManaged(false);
-            }
-
+            btnEditAuction.setVisible(false);
+            btnEditAuction.setManaged(false);
             btnDeleteAuction.setVisible(false); btnDeleteAuction.setManaged(false); // Ẩn nút Xóa
             btnBanSeller.setVisible(false);       btnBanSeller.setManaged(false);
             btnBanUser.setVisible(false);
@@ -195,12 +214,6 @@ public class MainDashboardController implements com.auction.client.network.Aucti
     private void openAuctionRoom(Auction selectedAuction) {
         long auctionId = selectedAuction.getAuctionId();
 
-        // Chặn người dùng mở 2 cửa sổ cho cùng 1 phiên đấu giá
-        if (activeRooms.containsKey(auctionId)) {
-            showAlert(Alert.AlertType.WARNING, "Thông báo", "Bạn đang mở phòng đấu giá này rồi!");
-            return;
-        }
-
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/auction/auction_room.fxml"));
             Parent root = loader.load();
@@ -214,6 +227,14 @@ public class MainDashboardController implements com.auction.client.network.Aucti
             Stage stage = new Stage();
             stage.setTitle("Phòng Đấu Giá Trực Tiếp - " + selectedAuction.getItem().getTitle());
             stage.setScene(new Scene(root));
+
+            Stage primaryStage = (Stage) cbFilter.getScene().getWindow();
+
+            // Đặt chủ sở hữu cho màn hình mới
+            stage.initOwner(primaryStage);
+
+            // Khóa toàn bộ ứng dụng: Không cho click ra ngoài màn hình này
+            stage.initModality(Modality.APPLICATION_MODAL);
 
             // Xóa phòng khỏi bộ nhớ khi người dùng ấn nút X đóng cửa sổ
             stage.setOnCloseRequest(event -> {
@@ -287,12 +308,27 @@ public class MainDashboardController implements com.auction.client.network.Aucti
     public void updateTableData(List<Auction> auctionList) {
         javafx.application.Platform.runLater(() -> {
             if (tableItems != null && auctionList != null) {
-                int selectedIndex = tableItems.getSelectionModel().getSelectedIndex();
-                javafx.collections.ObservableList<Auction> observableList = javafx.collections.FXCollections.observableArrayList(auctionList);
+                Auction selected = tableItems.getSelectionModel().getSelectedItem();
+                long savedAuctionId = (selected != null) ? selected.getAuctionId() : -1;
+                ObservableList<Auction> observableList = javafx.collections.FXCollections.observableArrayList(auctionList);
                 tableItems.setItems(observableList);
-                if (selectedIndex >= 0 && selectedIndex < observableList.size()) {
-                    tableItems.getSelectionModel().select(selectedIndex);
+                boolean reSelected = false;
+                if (savedAuctionId != -1) {
+                    for (Auction a : tableItems.getItems()) {
+                        if (a.getAuctionId() == savedAuctionId) {
+                            tableItems.getSelectionModel().select(a);
+                            // Ép cập nhật lại màu nút tương ứng với trạng thái mới nhất của phiên vừa chọn
+                            if (currentUser != null && currentUser.getRole() == Role.SELLER) {
+                                checkTimeAndDisableButtons(a);
+                            }
+                            reSelected = true;
+                            break;
+                        }
+                    }
                 }
+                if (!reSelected) {
+                    tableItems.getSelectionModel().clearSelection();
+            }
                 tableItems.refresh();
             }
         });
@@ -634,4 +670,33 @@ public class MainDashboardController implements com.auction.client.network.Aucti
         }
         handleRefresh();
     }
+
+    private void checkTimeAndDisableButtons(Auction auction) {
+        if (auction == null) return;
+
+        // --- LOGIC CHO NÚT SỬA (EDIT) ---
+        // Chỉ duy nhất trạng thái OPEN mới được bật nút Sửa
+        if (auction.getStatus() == AuctionStatus.OPEN) {
+            btnEditAuction.setMouseTransparent(false); // Cho phép nhận click
+            btnEditAuction.setOpacity(1.0);
+            btnEditAuction.setTooltip(null);
+        } else {
+            btnEditAuction.setMouseTransparent(true);  // KHÓA: Người dùng click vào sẽ bị xuyên thấu, không ăn lệnh
+            btnEditAuction.setOpacity(0.4);
+            btnEditAuction.setTooltip(new Tooltip("Phiên đấu giá đã kích hoạt hoặc kết thúc, không thể sửa!"));
+        }
+
+        // --- LOGIC CHO NÚT XÓA (DELETE) ---
+        // Trạng thái OPEN hoặc CANCELED thì được phép bấm nút Xóa
+        if (auction.getStatus() == AuctionStatus.OPEN || auction.getStatus() == AuctionStatus.CANCELED) {
+            btnDeleteAuction.setMouseTransparent(false);
+            btnDeleteAuction.setOpacity(1.0);
+            btnDeleteAuction.setTooltip(null);
+        } else {
+            btnDeleteAuction.setMouseTransparent(true);  // KHÓA: Không cho click
+            btnDeleteAuction.setOpacity(0.4);
+            btnDeleteAuction.setTooltip(new Tooltip("Phiên đấu giá đang chạy hoặc đã kết thúc, không thể xóa!"));
+        }
+    }
+
 }

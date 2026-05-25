@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.scene.layout.VBox?>
+<?import javafx.scene.layout.HBox?>
 <?import javafx.scene.control.*?>
 <?import javafx.geometry.Insets?>
 
@@ -29,7 +30,18 @@
         </VBox>
     </StackPane>
     <TextField fx:id="txtStartPrice" promptText="Giá khởi điểm (Phải là Số)"/>
-    <TextField fx:id="txtStartTime" promptText="Thời gian bắt đầu (VD: 2026-05-20 08:00)"/>
+
+    <VBox spacing="5" alignment="CENTER_LEFT" maxWidth="300">
+        <Label text="Thời gian bắt đầu:" style="-fx-font-weight: bold;"/>
+        <HBox spacing="5" alignment="CENTER_LEFT">
+            <DatePicker fx:id="dpStartDate" prefWidth="150" promptText="Chọn ngày"/>
+
+            <Spinner fx:id="spStartHour" prefWidth="70" editable="true"/>
+            <Label text=":"/>
+            <Spinner fx:id="spStartMinute" prefWidth="70" editable="true"/>
+        </HBox>
+
+    </VBox>
     <TextField fx:id="txtDuration" promptText="Thời gian đấu giá (phút)"/>
 
     <Button fx:id="btnSubmit" text="Tạo" onAction="#handleSendItem" style="-fx-background-color: #4CAF50; -fx-text-fill: white; -fx-font-weight: bold;"/>
