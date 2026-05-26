@@ -129,7 +129,7 @@ public class AuctionService {
 
         long X_SECONDS = 10;
         long Y_SECONDS = 30;
-        int MAX_EXTENSIONS = 2;
+        int MAX_EXTENSIONS = 3;
 
         java.time.Duration timeRemaining = java.time.Duration.between(now, auction.getEndTime());
         if (timeRemaining.getSeconds() > 0 && timeRemaining.getSeconds() <= X_SECONDS) {

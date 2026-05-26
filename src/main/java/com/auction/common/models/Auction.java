@@ -75,10 +75,17 @@ public class Auction implements Serializable {
             throw new InvalidBidException("Giá phải cao hơn giá hiện tại:" + currentHighestPrice);
         }
 
-        // 3. Cập nhật người dẫn đầu
+        Duration timeRemaining = Duration.between(LocalDateTime.now(), this.endTime);
+        if (timeRemaining.getSeconds() < 10) {
+            this.endTime = LocalDateTime.now().plusSeconds(30);  // Gia hạn thêm 30 giây
+            System.out.println("[Anti-Sniping] Tự động gia hạn phiên ID " + auctionId +
+                    " do có người bid sát giờ!");
+        }
+
         this.currentHighestPrice = bidAmount;
         this.winningBid = new BidTransaction(bidderId, bidAmount);
 
+        // 🎯 VÁ LỖI CỐT LÕI: Luôn luôn trả về true khi đặt giá thành công vượt qua các chốt chặn!
         return true;
     }
 
