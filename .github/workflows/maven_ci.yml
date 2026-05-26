@@ -42,8 +42,8 @@ jobs:
           mysqladmin -h 127.0.0.1 -u root -pBTLLTNCIT6 ping
 
       # Bước 4: Chạy bộ kịch bản tạo bảng (Tùy chọn - nếu dự án có file schema.sql)
-      # - name: Initialize Database Schema
-      #   run: mysql -h 127.0.0.1 -u root -proot_password auction_db < src/main/resources/schema.sql
+      - name: Initialize Database Schema
+        run: mysql -h 127.0.0.1 -u root -pBTLLTNCIT6 auction_system < src/main/resources/schema.sql
 
       # Bước 5: KÍCH HOẠT JUNIT TEST TỰ ĐỘNG
       - name: Run JUnit Tests with Maven
