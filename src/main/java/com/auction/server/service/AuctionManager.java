@@ -49,10 +49,21 @@ public class AuctionManager {
         try {
             List<Auction> activeAuctions = auctionDAO.getAllRunningAuctions();
             for (Auction a : activeAuctions) {
-                if (a.getStatus() == AuctionStatus.OPEN || a.getStatus() == AuctionStatus.RUNNING) {
-                    if (a.getEndTime().isAfter(LocalDateTime.now())) {
+                if (a.getStatus() == AuctionStatus.OPEN) {
+                    if (!LocalDateTime.now().isBefore(a.getStartTime())) {
+                        // Đã tới giờ hoặc qua giờ mở cửa
                         a.startAuction();
-                    } else {
+                        a.setStatus(AuctionStatus.RUNNING);
+
+                        // Lưu Database và Báo động toàn Server tải lại bảng
+                        auctionDAO.updateAuctionStatusOnly(a.getAuctionId(), "RUNNING");
+                        ClientManager.getInstance().broadcast("REFRESH_AUCTIONS");
+                        System.out.println("[Auto-Worker] Phiên " + a.getAuctionId() + " đã tự động MỞ CỬA.");
+                    }
+                }
+
+                else if ( a.getStatus() == AuctionStatus.RUNNING) {
+                    if (a.getEndTime().isBefore(LocalDateTime.now())) {
                         a.endAuction(); // Tạm set thành FINISHED
                         long winnerId = -1;
                         String winnerName = "";

@@ -32,6 +32,7 @@ public class AuctionRoomController {
     private SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm:ss");
     private boolean isAutoBidEnabled = false;
     public boolean isClosedAlertShowing = false;
+    private javafx.stage.Stage myStage;
     @FXML private Label lblItemType;
     @FXML private Label lblWarranty, lblArtist, lblBrand;
     @FXML private javafx.scene.layout.HBox boxElectronics, boxArt, boxVehicle;
@@ -454,5 +455,13 @@ public class AuctionRoomController {
                 MainDashboardController.instance.removeActiveRoom(currentAuctionId);
             }
         });
+    }
+
+    public void setMyStage(javafx.stage.Stage stage) {
+        this.myStage = stage;
+    }
+
+    public javafx.stage.Stage getMyStage() {
+        return this.myStage;
     }
 }

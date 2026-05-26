@@ -215,6 +215,16 @@ public class MainDashboardController implements com.auction.client.network.Aucti
         long auctionId = selectedAuction.getAuctionId();
 
         try {
+            if (activeRooms.containsKey(auctionId)) {
+                AuctionRoomController openRoom = activeRooms.get(auctionId);
+                if (openRoom != null && openRoom.getMyStage() != null) {
+                    javafx.application.Platform.runLater(() -> {
+                        openRoom.getMyStage().toFront();    // Đẩy cửa sổ lên trên cùng màn hình
+                        openRoom.getMyStage().requestFocus(); // Tập trung chuột/bàn phím vào cửa sổ đó
+                    });
+                    return;
+                }
+            }
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/auction/auction_room.fxml"));
             Parent root = loader.load();
             AuctionRoomController controller = loader.getController();
@@ -228,13 +238,10 @@ public class MainDashboardController implements com.auction.client.network.Aucti
             stage.setTitle("Phòng Đấu Giá Trực Tiếp - " + selectedAuction.getItem().getTitle());
             stage.setScene(new Scene(root));
 
-            Stage primaryStage = (Stage) cbFilter.getScene().getWindow();
-
-            // Đặt chủ sở hữu cho màn hình mới
-            stage.initOwner(primaryStage);
+            controller.setMyStage(stage);
 
             // Khóa toàn bộ ứng dụng: Không cho click ra ngoài màn hình này
-            stage.initModality(Modality.APPLICATION_MODAL);
+            stage.initModality(Modality.NONE);
 
             // Xóa phòng khỏi bộ nhớ khi người dùng ấn nút X đóng cửa sổ
             stage.setOnCloseRequest(event -> {
@@ -562,6 +569,18 @@ public class MainDashboardController implements com.auction.client.network.Aucti
     @FXML
     private void handleLogout() {
         try {
+            if (activeRooms != null && !activeRooms.isEmpty()) {
+                // Tạo một bản sao danh sách để duyệt qua, tránh lỗi xung đột bộ nhớ khi các phòng tự xóa mình
+                java.util.List<AuctionRoomController> openRooms = new java.util.ArrayList<>(activeRooms.values());
+                for (AuctionRoomController room : openRooms) {
+                    if (room != null && room.getMyStage() != null) {
+                        javafx.application.Platform.runLater(() -> {
+                            room.getMyStage().close();
+                        });
+                    }
+                }
+                activeRooms.clear(); // Xóa sạch danh sách phòng quản lý ở sảnh
+            }
             // Báo cho Server biết để Server gạch tên khỏi danh sách Online
             new Thread(() -> {
                 try {
