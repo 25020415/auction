@@ -18,7 +18,8 @@ import javafx.scene.control.Button;
 
 public class AuctionRoomController {
 
-    @FXML private Label lblTimeLeft, lblAntiSnipeAlert, lblItemTitle, lblItemDesc, lblCurrentPrice, lblHighestBidder, lblBidStatus, lblAutoBidStatus;    @FXML private TextField txtManualBid, txtMaxBid, txtIncrement;
+    @FXML private Label lblTimeLeft, lblAntiSnipeAlert, lblItemTitle, lblItemDesc, lblCurrentPrice, lblHighestBidder, lblBidStatus, lblAutoBidStatus;
+    @FXML private TextField txtManualBid, txtMaxBid, txtIncrement;
     @FXML private ListView<String> listBidHistory;
     @FXML private LineChart<String, Number> priceChart;
     @FXML private Button btnAutoBid;
@@ -133,49 +134,46 @@ public class AuctionRoomController {
         countdownTimer.play();
     }
 
-    // Hàm phụ trợ chứa logic cập nhật thời gian
     private void updateTimerUI() {
         java.time.LocalDateTime now = java.time.LocalDateTime.now();
 
         if (currentAuction.getStatus() == com.auction.common.models.AuctionStatus.OPEN) {
-            if (now.isBefore(currentAuction.getStartTime())) {
-                java.time.Duration duration = java.time.Duration.between(now, currentAuction.getStartTime());
-                lblTimeLeft.setText("Mở sau: " + formatDuration(duration));
+            // Lấy chính xác thời gian đến từng mili-giây
+            long millisLeft = java.time.Duration.between(now, currentAuction.getStartTime()).toMillis();
+            if (millisLeft > 0) {
+                lblTimeLeft.setText("Mở sau: " + formatMillis(millisLeft));
                 lblTimeLeft.setStyle("-fx-text-fill: #e67e22; -fx-background-color: white; -fx-padding: 5 15; -fx-background-radius: 5; -fx-font-weight: bold; -fx-font-size: 16px;");
             } else {
                 currentAuction.setStatus(com.auction.common.models.AuctionStatus.RUNNING);
-                // Ép sảnh chính cập nhật ngay lập tức thành RUNNING
                 if (com.auction.client.ui.MainDashboardController.instance != null) {
                     com.auction.client.ui.MainDashboardController.instance.updateLocalAuctionStatus(currentAuctionId, com.auction.common.models.AuctionStatus.RUNNING);
                 }
             }
-        }
-
-        if (currentAuction.getStatus() == com.auction.common.models.AuctionStatus.RUNNING) {
-            if (now.isBefore(currentAuction.getEndTime())) {
-                java.time.Duration duration = java.time.Duration.between(now, currentAuction.getEndTime());
-                lblTimeLeft.setText("Thời gian còn: " + formatDuration(duration));
+        } else if (currentAuction.getStatus() == com.auction.common.models.AuctionStatus.RUNNING) {
+            long millisLeft = java.time.Duration.between(now, currentAuction.getEndTime()).toMillis();
+            if (millisLeft > 0) {
+                lblTimeLeft.setText("Thời gian còn: " + formatMillis(millisLeft));
                 lblTimeLeft.setStyle("-fx-text-fill: #e74c3c; -fx-background-color: white; -fx-padding: 5 15; -fx-background-radius: 5; -fx-font-weight: bold; -fx-font-size: 16px;");
             } else {
                 currentAuction.setStatus(com.auction.common.models.AuctionStatus.FINISHED);
-                // 🌟 MỚI: Ép sảnh chính cập nhật ngay lập tức thành ĐÃ KẾT THÚC
                 if (com.auction.client.ui.MainDashboardController.instance != null) {
                     com.auction.client.ui.MainDashboardController.instance.updateLocalAuctionStatus(currentAuctionId, com.auction.common.models.AuctionStatus.FINISHED);
                 }
             }
-        }
-
-        if (currentAuction.getStatus() != com.auction.common.models.AuctionStatus.OPEN && currentAuction.getStatus() != com.auction.common.models.AuctionStatus.RUNNING) {
+        } else {
             lblTimeLeft.setText("Đã kết thúc");
             lblTimeLeft.setStyle("-fx-text-fill: #7f8c8d; -fx-background-color: white; -fx-padding: 5 15; -fx-background-radius: 5; -fx-font-weight: bold; -fx-font-size: 16px;");
             if (countdownTimer != null) countdownTimer.stop();
         }
     }
 
-    private String formatDuration(java.time.Duration duration) {
-        long hours = duration.toHours();
-        long minutes = duration.toMinutesPart();
-        long seconds = duration.toSecondsPart();
+    private String formatMillis(long millis) {
+        // Cộng thêm 999ms để làm tròn LÊN giây tiếp theo.
+        // Khi thời gian còn 0.1 giây nó vẫn sẽ hiện 00:01, qua đúng khoảnh khắc 00:00 là hiển thị chữ Đã Kết Thúc
+        long totalSeconds = (millis + 999) / 1000;
+        long hours = totalSeconds / 3600;
+        long minutes = (totalSeconds % 3600) / 60;
+        long seconds = totalSeconds % 60;
         if (hours > 0) {
             return String.format("%02d:%02d:%02d", hours, minutes, seconds);
         }
@@ -245,6 +243,12 @@ public class AuctionRoomController {
                 lblBidStatus.setText("Lỗi: Giá phải cao hơn giá hiện tại!");
                 return;
             }
+
+            // ĐÁNH DẤU ĐÃ THAM GIA PHIÊN ĐẤU GIÁ
+            if (com.auction.client.ui.MainDashboardController.instance != null) {
+                com.auction.client.ui.MainDashboardController.instance.markAsParticipated(currentAuctionId);
+            }
+
             lblBidStatus.setText("Đang gửi lệnh đặt giá...");
 
             new Thread(() -> {
@@ -303,6 +307,11 @@ public class AuctionRoomController {
 
                 // Nếu vượt qua tất cả các chốt chặn trên mới tiến hành gửi cấu hình lên Server
                 SocketClient.getInstance().sendAutoBidConfig(currentAuctionId, maxBid, increment);
+
+                // ĐÁNH DẤU ĐÃ THAM GIA BẰNG AUTO-BID
+                if (com.auction.client.ui.MainDashboardController.instance != null) {
+                    com.auction.client.ui.MainDashboardController.instance.markAsParticipated(currentAuctionId);
+                }
 
                 isAutoBidEnabled = true;
                 Platform.runLater(() -> {
@@ -394,6 +403,8 @@ public class AuctionRoomController {
     // Hiển thị thông báo người thắng cho những người chơi khác trong phòng
     public void showLoserNotification(String winnerName, String itemTitle) {
         Platform.runLater(() -> {
+            System.out.println("[Client] Đã nhận lệnh báo thua cho sản phẩm: " + itemTitle);
+
             // Khóa giao diện phòng
             if (countdownTimer != null) countdownTimer.stop();
             lblTimeLeft.setText("Đã kết thúc");
@@ -404,6 +415,40 @@ public class AuctionRoomController {
             alert.setTitle("Kết thúc phiên đấu giá");
             alert.setHeaderText("Phiên đấu giá đã kết thúc!");
             alert.setContentText("Người dùng '" + winnerName + "' đã thắng sản phẩm " + itemTitle + ".");
+
+            // Ép popup Focus nổi lên trên cùng, tránh bị HĐH đè xuống đáy
+            if (myStage != null) {
+                myStage.toFront();
+                myStage.requestFocus();
+                alert.initOwner(myStage);
+            }
+
+            alert.show(); // Dùng show() để không khóa luồng
+        });
+    }
+
+    // Báo kết thúc êm đẹp khi không ai đấu giá
+    public void showNoBidNotification(String itemTitle) {
+        Platform.runLater(() -> {
+            if (countdownTimer != null) countdownTimer.stop();
+            lblTimeLeft.setText("Đã kết thúc");
+            if (biddingSection != null) biddingSection.setVisible(false);
+
+            javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION);
+            alert.setTitle("Kết thúc phiên đấu giá");
+            alert.setHeaderText("Phiên đấu giá đã khép lại!");
+            alert.setContentText("Sản phẩm '" + itemTitle + "' đã hết thời gian nhưng không có ai tham gia đặt giá.");
+
+            alert.getDialogPane().setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
+            alert.getDialogPane().setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+
+            // Ép popup nổi lên trên cùng
+            if (myStage != null) {
+                myStage.toFront();
+                myStage.requestFocus();
+                alert.initOwner(myStage);
+            }
+
             alert.show();
         });
     }

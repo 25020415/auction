@@ -24,6 +24,9 @@ public class MainDashboardController implements com.auction.client.network.Aucti
     // Biến tạm để hứng dữ liệu lịch sử ngay khi vừa mở 1 phòng mới
     private AuctionRoomController lastOpenedRoom;
 
+    // 🌟 BỘ NHỚ LƯU TRỮ PHIÊN ĐÃ THAM GIA ĐỂ BÁO KẾT QUẢ KHI TẮT PHÒNG
+    private java.util.Set<Long> participatedAuctions = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     @FXML private Label lblWelcome;
     @FXML private TableView<Auction> tableItems;
     @FXML private Button btnAddItem;
@@ -41,6 +44,11 @@ public class MainDashboardController implements com.auction.client.network.Aucti
 
     private User currentUser;
     public boolean isBannedPending = false;
+
+    // Hàm đánh dấu người dùng đã tham gia vào 1 phiên đấu giá
+    public void markAsParticipated(long auctionId) {
+        participatedAuctions.add(auctionId);
+    }
 
     @FXML
     public void initialize() {
@@ -153,6 +161,36 @@ public class MainDashboardController implements com.auction.client.network.Aucti
                 });
             });
         }
+        // Bộ quét ngầm 1 giây/lần: Tự động chuyển đổi trạng thái giao diện ngay lập tức mà không thèm đợi Server
+        javafx.animation.Timeline dashboardTimer = new javafx.animation.Timeline(new javafx.animation.KeyFrame(javafx.util.Duration.seconds(1), event -> {
+            java.time.LocalDateTime now = java.time.LocalDateTime.now();
+            boolean needsRefresh = false;
+
+            if (tableItems != null && tableItems.getItems() != null) {
+                for (Auction a : tableItems.getItems()) {
+                    if (a.getStatus() == AuctionStatus.OPEN && a.getStartTime() != null && !now.isBefore(a.getStartTime())) {
+                        a.setStatus(AuctionStatus.RUNNING);
+                        needsRefresh = true;
+                    } else if (a.getStatus() == AuctionStatus.RUNNING && a.getEndTime() != null && !now.isBefore(a.getEndTime())) {
+                        a.setStatus(AuctionStatus.FINISHED);
+                        needsRefresh = true;
+                    }
+                }
+
+                // Nếu phát hiện có phiên vừa qua giờ, F5 lại giao diện tức thời
+                if (needsRefresh) {
+                    tableItems.refresh();
+
+                    // Nếu là Seller đang chọn dòng đó, tự cập nhật luôn màu nút Sửa/Xóa cho khớp
+                    if (currentUser != null && currentUser.getRole() == Role.SELLER) {
+                        Auction selected = tableItems.getSelectionModel().getSelectedItem();
+                        checkTimeAndDisableButtons(selected);
+                    }
+                }
+            }
+        }));
+        dashboardTimer.setCycleCount(javafx.animation.Animation.INDEFINITE);
+        dashboardTimer.play();
     }
 
     public void setupUserData(User loggedInUser) {
@@ -335,7 +373,7 @@ public class MainDashboardController implements com.auction.client.network.Aucti
                 }
                 if (!reSelected) {
                     tableItems.getSelectionModel().clearSelection();
-            }
+                }
                 tableItems.refresh();
             }
         });
@@ -345,6 +383,11 @@ public class MainDashboardController implements com.auction.client.network.Aucti
 
     @Override
     public void onPriceUpdated(long auctionId, double newPrice, String bidderName, String bidTime) {
+        // TỰ ĐỘNG ĐÁNH DẤU NẾU TÊN MÌNH XUẤT HIỆN TRÊN BẢNG GIÁ (Hỗ trợ bot Auto-bid chạy ngầm)
+        if (currentUser != null && bidderName != null && bidderName.contains(currentUser.getUsername())) {
+            markAsParticipated(auctionId);
+        }
+
         for (Auction a : tableItems.getItems()) {
             if (a.getAuctionId() == auctionId) {
                 a.setCurrentHighestPrice(newPrice);
@@ -379,7 +422,8 @@ public class MainDashboardController implements com.auction.client.network.Aucti
             alert.setTitle(success ? "Thành công" : "Lỗi đặt giá");
             alert.setHeaderText(null);
             alert.setContentText(message);
-            alert.showAndWait();
+            // Dùng show() để tránh kẹt giao diện nếu Auto-bid hụt nhiều lần
+            alert.show();
         });
     }
 
@@ -489,6 +533,15 @@ public class MainDashboardController implements com.auction.client.network.Aucti
         Platform.runLater(() -> {
             if (currentUser == null) return;
 
+            // Xử lý trường hợp Hết giờ mà không có ai thầu
+            if (winnerId == -1) {
+                boolean isRoomOpen = activeRooms != null && activeRooms.containsKey(auctionId);
+                if (isRoomOpen) {
+                    activeRooms.get(auctionId).showNoBidNotification(itemTitle);
+                }
+                return; // Dừng tại đây, không xử lý popup thắng/thua nữa
+            }
+
             // 1. NẾU LÀ NGƯỜI THẮNG CUỘC
             if (currentUser.getId() == winnerId) {
                 Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
@@ -521,10 +574,22 @@ public class MainDashboardController implements com.auction.client.network.Aucti
                     }
                 });
             }
-            // 2. NẾU LÀ NGƯỜI THUA CUỘC (Và đang mở phòng xem trực tiếp)
+            // 2. NẾU LÀ NGƯỜI THUA CUỘC
             else {
-                if (activeRooms != null && activeRooms.containsKey(auctionId)) {
+                boolean isRoomOpen = activeRooms != null && activeRooms.containsKey(auctionId);
+                boolean hasParticipated = participatedAuctions.contains(auctionId);
+
+                // Ưu tiên 1: Đang mở phòng -> Nổ popup trong phòng
+                if (isRoomOpen) {
                     activeRooms.get(auctionId).showLoserNotification(winnerName, itemTitle);
+                }
+                // Ưu tiên 2: Đã đóng phòng nhưng có tham gia đặt giá -> Nổ popup ngoài sảnh chính
+                else if (hasParticipated) {
+                    Alert alert = new Alert(Alert.AlertType.INFORMATION);
+                    alert.setTitle("Kết thúc phiên đấu giá");
+                    alert.setHeaderText("Phiên đấu giá đã kết thúc!");
+                    alert.setContentText("Người dùng '" + winnerName + "' đã thắng sản phẩm " + itemTitle + ".");
+                    alert.show(); // Dùng show() để không chặn luồng chính
                 }
             }
         });
@@ -717,5 +782,4 @@ public class MainDashboardController implements com.auction.client.network.Aucti
             btnDeleteAuction.setTooltip(new Tooltip("Phiên đấu giá đang chạy hoặc đã kết thúc, không thể xóa!"));
         }
     }
-
 }

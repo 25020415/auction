@@ -4,21 +4,17 @@ import com.auction.common.models.Auction;
 import com.auction.common.models.AuctionStatus;
 import com.auction.server.network.ClientManager;
 import com.auction.server.repository.AuctionDAO;
-import com.auction.server.repository.BidDAO; // Dù có thể không dùng nhưng giữ nguyên import gốc của bạn
+import com.auction.server.repository.BidDAO;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.logging.Logger;
 
-
 public class AuctionManager {
     private static final AuctionDAO auctionDAO = AuctionDAO.getInstance();
-
     private static final Logger logger = Logger.getLogger(AuctionManager.class.getName());
-    // Bộ đếm giờ ngầm (Worker) chạy độc lập để đếm ngược 30 phút thanh toán
     private static final java.util.concurrent.ScheduledExecutorService scheduler = java.util.concurrent.Executors.newScheduledThreadPool(5);
 
-    // Singleton - Holder pattern (thread-safe, lazy)
     private static class Holder {
         private static final AuctionManager INSTANCE = new AuctionManager();
     }
@@ -40,8 +36,6 @@ public class AuctionManager {
         auction.startAuction();
         auctionDAO.updateAuction(auction);
         System.out.println("[AuctionManager] Đã bắt đầu phiên: " + auctionId);
-
-        // Báo cho Client tải lại bảng khi phiên bắt đầu
         ClientManager.getInstance().broadcast("REFRESH_AUCTIONS");
     }
 
@@ -51,17 +45,13 @@ public class AuctionManager {
             for (Auction a : activeAuctions) {
                 if (a.getStatus() == AuctionStatus.OPEN) {
                     if (!LocalDateTime.now().isBefore(a.getStartTime())) {
-                        // Đã tới giờ hoặc qua giờ mở cửa
                         a.startAuction();
                         a.setStatus(AuctionStatus.RUNNING);
-
-                        // Lưu Database và Báo động toàn Server tải lại bảng
                         auctionDAO.updateAuctionStatusOnly(a.getAuctionId(), "RUNNING");
                         ClientManager.getInstance().broadcast("REFRESH_AUCTIONS");
                         System.out.println("[Auto-Worker] Phiên " + a.getAuctionId() + " đã tự động MỞ CỬA.");
                     }
                 }
-
                 else if ( a.getStatus() == AuctionStatus.RUNNING) {
                     if (a.getEndTime().isBefore(LocalDateTime.now())) {
                         a.endAuction(); // Tạm set thành FINISHED
@@ -76,7 +66,7 @@ public class AuctionManager {
 
                                 if (winner != null) {
                                     if (winner.getStatus() == com.auction.common.models.UserStatus.BANNED) {
-                                        a.setStatus(AuctionStatus.CANCELED); // Trảm nếu bị Ban
+                                        a.setStatus(AuctionStatus.CANCELED); // Trảm nếu người thắng bị Ban
                                     } else {
                                         winnerName = winner.getUsername(); // Lấy tên người thắng hợp lệ
                                     }
@@ -90,13 +80,21 @@ public class AuctionManager {
 
                         auctionDAO.updateAuction(a);
 
+                        // Quét dọn Auto-Bid ngay khi phiên bị ngắt giờ
+                        AuctionService.getInstance().clearAutoBidsForAuction(a.getAuctionId());
+
+                        // 🌟 ĐOẠN ĐÃ SỬA LỖI:
                         if (a.getStatus() == AuctionStatus.CANCELED) {
-                            ClientManager.getInstance().broadcast("ROOM_CLOSED|" + a.getAuctionId());
+                            if (winnerId == -1) {
+                                // Hết giờ không ai mua -> Báo kết thúc bình thường với ID -1
+                                ClientManager.getInstance().broadcast("AUCTION_WINNER|" + a.getAuctionId() + "|-1|NONE|" + a.getItem().getTitle());
+                            } else {
+                                // Canceled do người thắng bị khóa acc -> Đóng phòng khẩn cấp
+                                ClientManager.getInstance().broadcast("ROOM_CLOSED|" + a.getAuctionId());
+                            }
                         } else {
-                            // Phát tín hiệu kèm ID người thắng chính xác về cho Client
                             ClientManager.getInstance().broadcast("AUCTION_WINNER|" + a.getAuctionId() + "|" + winnerId + "|" + winnerName + "|" + a.getItem().getTitle());
 
-                            // Kích hoạt đồng hồ đếm ngược 30 phút hủy đơn nếu không thanh toán
                             final long finalAucId = a.getAuctionId();
                             scheduler.schedule(() -> {
                                 try {
@@ -106,8 +104,7 @@ public class AuctionManager {
                                         ClientManager.getInstance().broadcast("REFRESH_AUCTIONS");
                                         System.out.println("[Auto-Worker] Đã tự động hủy phiên " + finalAucId + " do quá 30 phút không thanh toán!");
                                     }
-                                } catch (Exception e) {
-                                }
+                                } catch (Exception e) {}
                             }, 30, java.util.concurrent.TimeUnit.MINUTES);
                         }
                         ClientManager.getInstance().broadcast("REFRESH_AUCTIONS");
@@ -125,8 +122,11 @@ public class AuctionManager {
             throw new Exception("Không tồn tại phiên đấu giá này");
         }
         auctionDAO.updateAuctionStatus(auctionId, AuctionStatus.CANCELED);
-        System.out.println("[AuctionManager] Đã xóa phiên đấu giá ID: " + auctionId);
 
+        // Dọn dẹp bot
+        AuctionService.getInstance().clearAutoBidsForAuction(auctionId);
+
+        System.out.println("[AuctionManager] Đã xóa phiên đấu giá ID: " + auctionId);
         ClientManager.getInstance().broadcast("REFRESH_AUCTIONS");
     }
 }
