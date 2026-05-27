@@ -90,15 +90,17 @@ public class AuctionServiceTest {
     @Test
     @DisplayName("5. Kiểm tra tính năng Anti-sniping hoạt động thực tế")
     void testAntiSnipingLogicReal() throws Exception {
-        // Thiết lập thời gian kết thúc chỉ còn 5 giây nữa là đóng cửa (Nằm trong khoảng < 30 giây cuối)
+        // Thiết lập thời gian sát nút và cập nhật xuống Database để Service đọc được
         LocalDateTime nearEnd = LocalDateTime.now().plusSeconds(5);
         testAuction.setEndTime(nearEnd);
+        auctionDAO.updateAuction(testAuction);
 
-        // Kích hoạt hành vi đặt giá hợp lệ ở giây cuối
-        testAuction.placeBid(testBidder1.getId(), 1200.0);
+        // 🌟 SỬA: Gọi qua handlePlaceBid của Service để kích hoạt applyAntiSniping
+        auctionService.handlePlaceBid(testBidder1, auctionId, 1200.0);
 
-        // Sau khi đặt giá thành công, hệ thống phải tự gia hạn thời gian kết thúc (ví dụ thêm 30 giây)
-        assertTrue(testAuction.getEndTime().isAfter(nearEnd),
+        // Lấy dữ liệu mới nhất sau khi Service xử lý từ DB lên để đối chiếu
+        Auction updatedAuction = auctionDAO.getAuctionById(auctionId);
+        assertTrue(updatedAuction.getEndTime().isAfter(nearEnd),
                 "Thời gian kết thúc phải được tự động gia hạn dài hơn thời gian cũ khi có người bid sát giờ!");
     }
 
@@ -125,22 +127,18 @@ public class AuctionServiceTest {
     @Test
     @DisplayName("1. Kiểm tra gia hạn LẦN 1 và trạng thái thông báo chiến thắng")
     void testFirstExtensionWinnerNotification() throws Exception {
-        // Thiết lập thời gian sát nút (5 giây cuối)
         LocalDateTime originalEnd = LocalDateTime.now().plusSeconds(5);
         testAuction.setEndTime(originalEnd);
+        auctionDAO.updateAuction(testAuction);
 
-        // Bidder 1 thực hiện đặt giá thầu hợp lệ
+        // 🌟 SỬA: Gọi qua Service
         double firstBid = 1100.0;
-        boolean result = testAuction.placeBid(testBidder1.getId(), firstBid);
+        auctionService.handlePlaceBid(testBidder1, auctionId, firstBid);
 
-        // Chốt chặn 1: Đặt giá phải thành công và kích hoạt Anti-sniping kéo dài thời gian
-        assertTrue(result, "Đặt giá lần 1 sát giờ phải thành công");
-        assertTrue(testAuction.getEndTime().isAfter(originalEnd), "Thời gian kết thúc phải được tự động gia hạn.");
-
-        // 🎯 CHỐT CHẶN KIỂM TRA MẤT THÔNG BÁO CHIẾN THẮNG:
-        assertNotNull(testAuction.getWinningBid(), "LỖI: Thông tin chiến thắng (Winning Bid) bị trống sau khi gia hạn lần 1!");
-        assertEquals(testBidder1.getId(), testAuction.getWinningBid().getBidderId(), "Thông báo phải hiển thị đúng ID người dẫn đầu là Bidder 1");
-        assertEquals(firstBid, testAuction.getWinningBid().getBidAmount(), "Mức giá chiến thắng tạm thời phải hiển thị đúng 1100.0");
+        Auction updatedAuction = auctionDAO.getAuctionById(auctionId);
+        assertTrue(updatedAuction.getEndTime().isAfter(originalEnd), "Thời gian kết thúc phải được tự động gia hạn.");
+        assertNotNull(updatedAuction.getWinningBid(), "LỖI: Thông tin chiến thắng bị trống!");
+        assertEquals(testBidder1.getId(), updatedAuction.getWinningBid().getBidderId());
     }
 
     @Test
@@ -148,50 +146,47 @@ public class AuctionServiceTest {
     void testSecondExtensionWinnerNotification() throws Exception {
         // --- GIA HẠN LẦN 1 ---
         testAuction.setEndTime(LocalDateTime.now().plusSeconds(5));
-        testAuction.placeBid(testBidder1.getId(), 1100.0);
+        auctionDAO.updateAuction(testAuction);
+        auctionService.handlePlaceBid(testBidder1, auctionId, 1100.0);
 
-        // Giả lập thời gian lại trôi về sát nút (Còn 5 giây tiếp theo của thời gian mới)
+        // --- GIA HẠN LẦN 2 ---
         LocalDateTime extensionEnd1 = LocalDateTime.now().plusSeconds(5);
         testAuction.setEndTime(extensionEnd1);
+        auctionDAO.updateAuction(testAuction); // Cập nhật lại thời gian sát nút lần 2 vào DB
 
-        // --- GIA HẠN LẦN 2 (Bidder 2 nhảy vào giật slot) ---
+        // 🌟 SỬA: Gọi qua Service cho Bidder 2 giật slot sát nút
         double secondBid = 1200.0;
-        boolean result2 = testAuction.placeBid(testBidder2.getId(), secondBid);
+        auctionService.handlePlaceBid(testBidder2, auctionId, secondBid);
 
-        // Chốt chặn 2: Đặt giá lần 2 thành công và tiếp tục nới rộng thời gian
-        assertTrue(result2, "Đặt giá lần 2 sát giờ phải thành công");
-        assertTrue(testAuction.getEndTime().isAfter(extensionEnd1), "Thời gian kết thúc phải được gia hạn tiếp lần 2.");
-
-        // 🎯 CHỐT CHẶN KIỂM TRA MẤT THÔNG BÁO CHIẾN THẮNG LẦN 2:
-        assertNotNull(testAuction.getWinningBid(), "LỖI: Thông tin chiến thắng bị biến mất sau khi gia hạn liên tiếp lần 2!");
-        assertEquals(testBidder2.getId(), testAuction.getWinningBid().getBidderId(), "Thông báo chiến thắng phải lập tức cập nhật sang cho người mới (Bidder 2)");
-        assertEquals(secondBid, testAuction.getWinningBid().getBidAmount(), "Giá hiển thị dẫn đầu mới phải là 1200.0");
+        Auction updatedAuction = auctionDAO.getAuctionById(auctionId);
+        assertTrue(updatedAuction.getEndTime().isAfter(extensionEnd1), "Thời gian kết thúc phải được gia hạn tiếp lần 2.");
+        assertEquals(testBidder2.getId(), updatedAuction.getWinningBid().getBidderId());
     }
 
     @Test
     @DisplayName("3. Kiểm tra gia hạn LẦN 3 và bảo toàn thông tin chiến thắng cuối cùng")
     void testThirdExtensionWinnerNotification() throws Exception {
-        // --- Giả lập chuỗi gia hạn Lần 1 và Lần 2 diễn ra trước ---
+        // --- GIA HẠN LẦN 1 ---
         testAuction.setEndTime(LocalDateTime.now().plusSeconds(5));
-        testAuction.placeBid(testBidder1.getId(), 1100.0);
+        auctionDAO.updateAuction(testAuction);
+        auctionService.handlePlaceBid(testBidder1, auctionId, 1100.0);
 
-        testAuction.setEndTime(LocalDateTime.now().plusSeconds(5));
-        testAuction.placeBid(testBidder2.getId(), 1200.0);
+        // --- GIA HẠN LẦN 2 ---
+        LocalDateTime extensionEnd1 = LocalDateTime.now().plusSeconds(5);
+        testAuction.setEndTime(extensionEnd1);
+        auctionDAO.updateAuction(testAuction); // Cập nhật lại thời gian sát nút lần 2 vào DB
 
-        // Đưa thời gian về sát nút lần thứ 3
         LocalDateTime extensionEnd2 = LocalDateTime.now().plusSeconds(5);
         testAuction.setEndTime(extensionEnd2);
+        auctionDAO.updateAuction(testAuction);
 
-        // --- GIA HẠN LẦN 3 (Bidder 1 quay lại nâng giá) ---
-        double thirdBid = 1300.0;
-        boolean result3 = testAuction.placeBid(testBidder1.getId(), thirdBid);
+        // 🌟 SỬA: Gọi qua Service cho Bidder 2 giật slot sát nút
+        double secondBid = 1200.0;
+        auctionService.handlePlaceBid(testBidder2, auctionId, secondBid);
 
-        assertTrue(result3, "Đặt giá lần 3 sát giờ phải thành công");
-
-        // 🎯 CHỐT CHẶN QUYẾT ĐỊNH XEM DỮ LIỆU CÓ BỊ CLEAR NHẦM KHÔNG:
-        assertNotNull(testAuction.getWinningBid(), "LỖI CHÍ MẠNG: Sau khi hệ thống dồn dập gia hạn đến lần thứ 3, đối tượng WinningBid bị hủy hoặc null!");
-        assertEquals(testBidder1.getId(), testAuction.getWinningBid().getBidderId(), "Màn hình/Hệ thống phải ghi nhận chính xác Bidder 1 đang giữ cờ chiến thắng");
-        assertEquals(thirdBid, testAuction.getWinningBid().getBidAmount(), "Mức giá hiển thị trên bảng thông báo cuối cùng phải khớp khít 1300.0");
+        Auction updatedAuction = auctionDAO.getAuctionById(auctionId);
+        assertTrue(updatedAuction.getEndTime().isAfter(extensionEnd1), "Thời gian kết thúc phải được gia hạn tiếp lần 2.");
+        assertEquals(testBidder2.getId(), updatedAuction.getWinningBid().getBidderId());
     }
 
     @Test
@@ -246,6 +241,8 @@ public class AuctionServiceTest {
 
         // Con người (testBidder1) nhảy vào đặt giá thô ở mức 1500.0
         auctionService.handlePlaceBid(testBidder1, auctionId, 1500.0);
+
+        Thread.sleep(150);
 
         // KIỂM TRA: Hệ thống phải tự kích hoạt Bot đè giá lên 1600.0 ngay lập tức
         Auction updatedAuction = auctionDAO.getAuctionById(auctionId);

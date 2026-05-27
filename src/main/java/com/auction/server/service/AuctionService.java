@@ -32,6 +32,7 @@ public class AuctionService {
     private final Map<Long, Integer> extensionCounts = new ConcurrentHashMap<>();
     private final Map<Long, Object> auctionLocks = new ConcurrentHashMap<>();
     private final Map<Long, Boolean> botRunnerMap = new ConcurrentHashMap<>();
+    private final java.util.concurrent.ExecutorService botExecutor = java.util.concurrent.Executors.newCachedThreadPool();
 
     private Object getLock(long auctionId) {
         return auctionLocks.computeIfAbsent(auctionId, k -> new Object());
@@ -157,22 +158,17 @@ public class AuctionService {
             botRunnerMap.put(auctionId, true);
         }
 
-        new Thread(() -> {
+        botExecutor.submit(() -> {
             try {
                 boolean botHasBidded = true;
                 while (botHasBidded) {
                     botHasBidded = false;
-
-                    Thread.sleep(100);
 
                     synchronized(getLock(auctionId)) {
                         Auction auction = auctionDAO.getAuctionById(auctionId);
                         // Nếu Server phát hiện phiên đã bị Hủy, Xóa, Hoặc Quá thời gian quy định
                         if (auction == null || auction.getStatus() != AuctionStatus.RUNNING || LocalDateTime.now().isAfter(auction.getEndTime())) {
                             clearAutoBidsForAuction(auctionId);
-                            if (auction != null && auction.getStatus() == AuctionStatus.RUNNING && LocalDateTime.now().isAfter(auction.getEndTime())) {
-                                closeAuctionProperly(auction);
-                            }
                             break;
                         }
 
@@ -208,13 +204,17 @@ public class AuctionService {
                             configs.add(successfulBot);
                         }
                     }
+
+                    if (botHasBidded) {
+                        Thread.sleep(400);
+                    }
                 }
             } catch (Exception e) {
                 e.printStackTrace();
             } finally {
                 botRunnerMap.put(auctionId, false);
             }
-        }).start();
+        });
     }
 
     public void createNewAuction(User user, Item item, double startPrice, LocalDateTime startTime, LocalDateTime endTime) throws Exception {
