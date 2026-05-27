@@ -45,7 +45,7 @@ public class MainDashboardController implements com.auction.client.network.Aucti
     @FXML
     public void initialize() {
         instance = this;
-
+        tableItems.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
         if (colId != null) colId.setCellValueFactory(new javafx.scene.control.cell.PropertyValueFactory<>("auctionId"));
         colTitle.setCellValueFactory(cellData -> {
             Auction auction = cellData.getValue();

@@ -20,7 +20,6 @@ public class AuctionDAO {
     }
 
     public void createAuction(Auction auction, Item item) throws Exception{
-        // 1. Thêm 'start_time' vào chuỗi SQL và tăng số lượng dấu '?' lên 8
         String sql="INSERT INTO auctions(title,type,description,start_price,current_price,seller_id,start_time,end_time,status,extra_info) VALUES (?,?,?,?,?,?,?,?,?,?)";
 
         try (Connection conn=DBConnection.getConnection();
@@ -86,13 +85,15 @@ public class AuctionDAO {
         }
     }
 
-
     public List<Auction> getAllRunningAuctions() throws Exception {
         List<Auction> runningAuctions = new ArrayList<>();
         String sql = "SELECT a.*, b.bidder_id, b.amount AS max_bid_amount " +
                 "FROM auctions a " +
-                "LEFT JOIN bids b ON a.id = b.auction_id " +
-                "AND b.amount = (SELECT MAX(amount) FROM bids WHERE auction_id = a.id) " +
+                "LEFT JOIN bids b ON b.id = (" +
+                "    SELECT b2.id FROM bids b2 " +
+                "    WHERE b2.auction_id = a.id " +
+                "    AND b2.amount = (SELECT MAX(amount) FROM bids WHERE auction_id = a.id)" +
+                ") " +
                 "WHERE a.status IN ('OPEN','RUNNING') ORDER BY a.id ASC";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
@@ -107,12 +108,14 @@ public class AuctionDAO {
         return runningAuctions;
     }
 
-    // Bổ sung thêm hàm lấy theo ID (Rất cần cho Socket Handler)
     public Auction getAuctionById(long id) throws Exception {
         String sql = "SELECT a.*, b.bidder_id, b.amount AS max_bid_amount " +
                 "FROM auctions a " +
-                "LEFT JOIN bids b ON a.id = b.auction_id " +
-                "AND b.amount = (SELECT MAX(amount) FROM bids WHERE auction_id = a.id) " +
+                "LEFT JOIN bids b ON b.id = (" +
+                "    SELECT b2.id FROM bids b2 " +
+                "    WHERE b2.auction_id = a.id " +
+                "    AND b2.amount = (SELECT MAX(amount) FROM bids WHERE auction_id = a.id)" +
+                ") " +
                 "WHERE a.id = ?";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -130,24 +133,20 @@ public class AuctionDAO {
     }
 
     public Auction mapResultSetToAuction(ResultSet rs) throws SQLException {
-        // 1. Khởi tạo đối tượng Item (Sản phẩm)
         String type = rs.getString("type");
-        String title=rs.getString("title"); // Tên cột trong DB của em (ví dụ: title hoặc name)
-        String description=rs.getString("description"); // Tên cột mô tả trong DB của em
+        String title = rs.getString("title");
+        String description = rs.getString("description");
         String extraInfo = rs.getString("extra_info");
         Item item = ItemFactory.createItem(type, title, description, extraInfo);
-        // 2. Khởi tạo đối tượng Auction (Phiên đấu giá)
+
         Auction auction = new Auction();
         auction.setAuctionId(rs.getLong("id"));
-        auction.setItem(item); // Nạp đối tượng item vừa tạo ở trên vào phiên
+        auction.setItem(item);
         auction.setSellerId(rs.getLong("seller_id"));
         auction.setStartPrice(rs.getDouble("start_price"));
         auction.setCurrentHighestPrice(rs.getDouble("current_price"));
-
-        // Chuyển đổi trạng thái Enum
         auction.setStatus(AuctionStatus.valueOf(rs.getString("status")));
 
-        // Đọc dữ liệu thời gian thời gian thực
         java.sql.Timestamp startTs = rs.getTimestamp("start_time");
         if (startTs != null) {
             auction.setStartTime(startTs.toLocalDateTime());
@@ -160,7 +159,6 @@ public class AuctionDAO {
         long bidderId = rs.getLong("bidder_id");
         double maxBidAmount = rs.getDouble("max_bid_amount");
 
-        // Nếu trong ResultSet tồn tại bidderId chứng tỏ phiên này đã có ít nhất một lượt bid
         if (bidderId > 0) {
             BidTransaction highestBid = new BidTransaction(bidderId, maxBidAmount);
             auction.setWinningBid(highestBid);
@@ -175,8 +173,11 @@ public class AuctionDAO {
         List<Auction> list = new ArrayList<>();
         String sql = "SELECT a.*, b.bidder_id, b.amount AS max_bid_amount " +
                 "FROM auctions a " +
-                "LEFT JOIN bids b ON a.id = b.auction_id " +
-                "AND b.amount = (SELECT MAX(amount) FROM bids WHERE auction_id = a.id) " +
+                "LEFT JOIN bids b ON b.id = (" +
+                "    SELECT b2.id FROM bids b2 " +
+                "    WHERE b2.auction_id = a.id " +
+                "    AND b2.amount = (SELECT MAX(amount) FROM bids WHERE auction_id = a.id)" +
+                ") " +
                 "WHERE a.seller_id = ? ORDER BY a.id ASC";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -192,7 +193,6 @@ public class AuctionDAO {
 
     public List<Auction> getWonAuctionsByBidderId(long bidderId) throws Exception {
         List<Auction> list = new ArrayList<>();
-
         String sql = "SELECT a.*, b.bidder_id, b.amount AS max_bid_amount " +
                 "FROM auctions a " +
                 "JOIN bids b ON a.id = b.auction_id " +
@@ -230,8 +230,11 @@ public class AuctionDAO {
         List<Auction> auctionsList = new ArrayList<>();
         String sql = "SELECT a.*, b.bidder_id, b.amount AS max_bid_amount " +
                 "FROM auctions a " +
-                "LEFT JOIN bids b ON a.id = b.auction_id " +
-                "AND b.amount = (SELECT MAX(amount) FROM bids WHERE auction_id = a.id) " +
+                "LEFT JOIN bids b ON b.id = (" +
+                "    SELECT b2.id FROM bids b2 " +
+                "    WHERE b2.auction_id = a.id " +
+                "    AND b2.amount = (SELECT MAX(amount) FROM bids WHERE auction_id = a.id)" +
+                ") " +
                 "WHERE a.status=? ORDER BY a.id ASC";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -241,20 +244,22 @@ public class AuctionDAO {
                 while (rs.next()) {
                     auctionsList.add(mapResultSetToAuction(rs));
                 }
-            } catch (SQLException e) {
-                throw new Exception("Lỗi lấy danh sách đấu giá: " + e.getMessage());
             }
-            return auctionsList;
+        } catch (SQLException e) {
+            throw new Exception("Lỗi lấy danh sách đấu giá: " + e.getMessage());
         }
+        return auctionsList;
     }
-
 
     public List<Auction> getAllAuctions() throws Exception {
         List<Auction> allAuctionsList = new ArrayList<>();
         String sql = "SELECT a.*, b.bidder_id, b.amount AS max_bid_amount " +
                 "FROM auctions a " +
-                "LEFT JOIN bids b ON a.id = b.auction_id " +
-                "AND b.amount = (SELECT MAX(amount) FROM bids WHERE auction_id = a.id) " +
+                "LEFT JOIN bids b ON b.id = (" +
+                "    SELECT b2.id FROM bids b2 " +
+                "    WHERE b2.auction_id = a.id " +
+                "    AND b2.amount = (SELECT MAX(amount) FROM bids WHERE auction_id = a.id)" +
+                ") " +
                 "ORDER BY a.id ASC";
 
         try (Connection conn = DBConnection.getConnection();
@@ -274,24 +279,20 @@ public class AuctionDAO {
         String sqlDeleteAuction = "DELETE FROM auctions WHERE id = ?";
 
         try (Connection conn = DBConnection.getConnection()) {
-            // Tắt auto-commit để gom 2 lệnh xóa vào 1 transaction an toàn
             conn.setAutoCommit(false);
-
             try (PreparedStatement psBids = conn.prepareStatement(sqlDeleteBids);
                  PreparedStatement psAuction = conn.prepareStatement(sqlDeleteAuction)) {
 
-                // Bước 1: Xóa toàn bộ lịch sử đặt giá (bids) của phiên này trước
                 psBids.setLong(1, auctionId);
                 psBids.executeUpdate();
 
-                // Bước 2: Xóa phiên đấu giá (auctions)
                 psAuction.setLong(1, auctionId);
                 psAuction.executeUpdate();
 
-                conn.commit(); // Xác nhận lưu thay đổi xuống CSDL
+                conn.commit();
                 System.out.println("[MySQL] Đã xóa vĩnh viễn phiên ID: " + auctionId + " và các lịch sử giá liên quan.");
             } catch (SQLException ex) {
-                conn.rollback(); // Nếu có lỗi ở 1 trong 2 bước, hủy bỏ toàn bộ thao tác
+                conn.rollback();
                 throw ex;
             } finally {
                 conn.setAutoCommit(true);

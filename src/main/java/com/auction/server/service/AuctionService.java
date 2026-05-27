@@ -207,7 +207,6 @@ public class AuctionService {
         auctionManager.startAuction(auction.getAuctionId());
     }
 
-    // 🌟 ĐÃ XÓA HÀM synchronizeAuctionStatuses GÂY XUNG ĐỘT Ở ĐÂY
 
     public List<Auction> getAllRunningAuctions() throws Exception {
         return auctionDAO.getAllRunningAuctions();
