@@ -171,9 +171,6 @@ public class MainDashboardController implements com.auction.client.network.Aucti
                     if (a.getStatus() == AuctionStatus.OPEN && a.getStartTime() != null && !now.isBefore(a.getStartTime())) {
                         a.setStatus(AuctionStatus.RUNNING);
                         needsRefresh = true;
-                    } else if (a.getStatus() == AuctionStatus.RUNNING && a.getEndTime() != null && !now.isBefore(a.getEndTime())) {
-                        a.setStatus(AuctionStatus.FINISHED);
-                        needsRefresh = true;
                     }
                 }
 

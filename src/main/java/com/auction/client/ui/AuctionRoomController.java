@@ -34,6 +34,7 @@ public class AuctionRoomController {
     private boolean isAutoBidEnabled = false;
     public boolean isClosedAlertShowing = false;
     private javafx.stage.Stage myStage;
+    private javafx.animation.PauseTransition antiSnipeHideTimer;
     @FXML private Label lblItemType;
     @FXML private Label lblWarranty, lblArtist, lblBrand;
     @FXML private javafx.scene.layout.HBox boxElectronics, boxArt, boxVehicle;
@@ -138,7 +139,6 @@ public class AuctionRoomController {
         java.time.LocalDateTime now = java.time.LocalDateTime.now();
 
         if (currentAuction.getStatus() == com.auction.common.models.AuctionStatus.OPEN) {
-            // Lấy chính xác thời gian đến từng mili-giây
             long millisLeft = java.time.Duration.between(now, currentAuction.getStartTime()).toMillis();
             if (millisLeft > 0) {
                 lblTimeLeft.setText("Mở sau: " + formatMillis(millisLeft));
@@ -155,15 +155,16 @@ public class AuctionRoomController {
                 lblTimeLeft.setText("Thời gian còn: " + formatMillis(millisLeft));
                 lblTimeLeft.setStyle("-fx-text-fill: #e74c3c; -fx-background-color: white; -fx-padding: 5 15; -fx-background-radius: 5; -fx-font-weight: bold; -fx-font-size: 16px;");
             } else {
-                currentAuction.setStatus(com.auction.common.models.AuctionStatus.FINISHED);
-                if (com.auction.client.ui.MainDashboardController.instance != null) {
-                    com.auction.client.ui.MainDashboardController.instance.updateLocalAuctionStatus(currentAuctionId, com.auction.common.models.AuctionStatus.FINISHED);
-                }
+                lblTimeLeft.setText("Đã kết thúc");
+                lblTimeLeft.setStyle("-fx-text-fill: #7f8c8d; -fx-background-color: white; -fx-padding: 5 15; -fx-background-radius: 5; -fx-font-weight: bold; -fx-font-size: 16px;");
+                if (countdownTimer != null) countdownTimer.stop();
+                if (biddingSection != null) biddingSection.setVisible(false);
             }
         } else {
             lblTimeLeft.setText("Đã kết thúc");
             lblTimeLeft.setStyle("-fx-text-fill: #7f8c8d; -fx-background-color: white; -fx-padding: 5 15; -fx-background-radius: 5; -fx-font-weight: bold; -fx-font-size: 16px;");
             if (countdownTimer != null) countdownTimer.stop();
+            if (biddingSection != null) biddingSection.setVisible(false);
         }
     }
 
@@ -352,6 +353,12 @@ public class AuctionRoomController {
 
     public void triggerRealtimeUpdate(double newPrice, String bidderName, String bidTime) {
         Platform.runLater(() -> {
+            // Nếu phiên bị khóa (isClosedAlertShowing) hoặc đã chuyển sang FINISHED/CANCELED -> Bỏ qua lệnh vẽ giá mới!
+            if (isClosedAlertShowing) return;
+            if (currentAuction != null && currentAuction.getStatus() != com.auction.common.models.AuctionStatus.RUNNING) {
+                return;
+            }
+
             updatePriceOnUI(newPrice, bidderName, bidTime);
         });
     }
@@ -376,13 +383,9 @@ public class AuctionRoomController {
 
             if (currentAuction.getStatus() == com.auction.common.models.AuctionStatus.FINISHED) {
                 currentAuction.setStatus(com.auction.common.models.AuctionStatus.RUNNING);
-
-                // Đồng bộ trạng thái RUNNING ngược lại cho Sảnh chính
                 if (com.auction.client.ui.MainDashboardController.instance != null) {
                     com.auction.client.ui.MainDashboardController.instance.updateLocalAuctionStatus(currentAuctionId, com.auction.common.models.AuctionStatus.RUNNING);
                 }
-
-                // KÍCH HOẠT LẠI ĐỒNG HỒ CHẠY TIẾP
                 startCountdownTimer();
                 if (biddingSection != null) {
                     biddingSection.setVisible(true);
@@ -393,10 +396,11 @@ public class AuctionRoomController {
             lblAntiSnipeAlert.setText("Đã gia hạn thêm thời gian! (" + currentExt + "/" + maxExt + ")");
             lblAntiSnipeAlert.setVisible(true);
 
-            new Thread(() -> {
-                try { Thread.sleep(4000); } catch (Exception ignored) {}
-                Platform.runLater(() -> lblAntiSnipeAlert.setVisible(false));
-            }).start();
+            // ĐÃ SỬA TẠI ĐÂY: Dùng PauseTransition để các lệnh gia hạn liên tiếp không tự tắt nhầm của nhau
+            if (antiSnipeHideTimer != null) antiSnipeHideTimer.stop();
+            antiSnipeHideTimer = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(4));
+            antiSnipeHideTimer.setOnFinished(e -> lblAntiSnipeAlert.setVisible(false));
+            antiSnipeHideTimer.play();
         });
     }
 
@@ -404,6 +408,10 @@ public class AuctionRoomController {
     public void showLoserNotification(String winnerName, String itemTitle) {
         Platform.runLater(() -> {
             System.out.println("[Client] Đã nhận lệnh báo thua cho sản phẩm: " + itemTitle);
+
+            // 🌟 CHỐT CHẶN BẢO MẬT: Ép chết trạng thái trên bộ nhớ Client thành FINISHED
+            if (currentAuction != null) currentAuction.setStatus(com.auction.common.models.AuctionStatus.FINISHED);
+            isClosedAlertShowing = true; // Khóa chức năng update giá
 
             // Khóa giao diện phòng
             if (countdownTimer != null) countdownTimer.stop();
@@ -416,20 +424,24 @@ public class AuctionRoomController {
             alert.setHeaderText("Phiên đấu giá đã kết thúc!");
             alert.setContentText("Người dùng '" + winnerName + "' đã thắng sản phẩm " + itemTitle + ".");
 
-            // Ép popup Focus nổi lên trên cùng, tránh bị HĐH đè xuống đáy
+            // Ép popup Focus nổi lên trên cùng
             if (myStage != null) {
                 myStage.toFront();
                 myStage.requestFocus();
                 alert.initOwner(myStage);
             }
 
-            alert.show(); // Dùng show() để không khóa luồng
+            alert.show();
         });
     }
 
     // Báo kết thúc êm đẹp khi không ai đấu giá
     public void showNoBidNotification(String itemTitle) {
         Platform.runLater(() -> {
+            // 🌟 CHỐT CHẶN BẢO MẬT: Ép chết trạng thái trên bộ nhớ Client thành CANCELED
+            if (currentAuction != null) currentAuction.setStatus(com.auction.common.models.AuctionStatus.CANCELED);
+            isClosedAlertShowing = true; // Khóa chức năng update giá
+
             if (countdownTimer != null) countdownTimer.stop();
             lblTimeLeft.setText("Đã kết thúc");
             if (biddingSection != null) biddingSection.setVisible(false);

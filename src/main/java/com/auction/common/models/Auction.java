@@ -11,7 +11,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 public class Auction implements Serializable {
-    // final
     private static final long serialVersionUID = 1L;
     private Item item;
     private long sellerId;
@@ -23,17 +22,12 @@ public class Auction implements Serializable {
     private LocalDateTime startTime;
     private LocalDateTime endTime;
 
-    // Bộ đếm ngược chạy ngầm
     transient private ScheduledExecutorService scheduler;
 
-    public Auction() {
-        // Constructor rỗng dành cho việc lấy dữ liệu từ Database
-    }
+    public Auction() {}
 
     public Auction(Item item, long sellerId, long itemId, double startingPrice, LocalDateTime startTime, LocalDateTime endTime) {
-        if (startingPrice < 0) {
-            throw new IllegalArgumentException("Giá khởi điểm không hợp lệ");
-        }
+        if (startingPrice < 0) throw new IllegalArgumentException("Giá khởi điểm không hợp lệ");
         this.item = item;
         this.sellerId = sellerId;
         this.currentHighestPrice = startingPrice;
@@ -44,19 +38,11 @@ public class Auction implements Serializable {
         this.endTime = endTime;
     }
 
-    // Hàm đổi trạng thái sang RUNNING và bắt đầu đếm ngược
-    public synchronized void startAuction() {
-        // AuctionService sẽ tự động lo việc chuyển trạng thái thành RUNNING
-    }
+    public synchronized void startAuction() {}
 
-    /**
-     * Logic đặt giá (Thread-safe)
-     * Từ khóa 'synchronized' đảm bảo tính toàn vẹn dữ liệu khi nhiều người giành giật.
-     */
     public synchronized boolean placeBid(long bidderId, double bidAmount)
             throws AuctionClosedException, InvalidBidException {
 
-        // 1. Kiểm tra trạng thái
         if (this.status != AuctionStatus.RUNNING) {
             throw new AuctionClosedException("Phiên đấu giá không trong trạng thái hoạt động!");
         }
@@ -70,30 +56,19 @@ public class Auction implements Serializable {
             throw new InvalidBidException("Không thể tự đấu giá");
         }
 
-        // 2. Kiểm tra tính hợp lệ của giá đấu
         if (bidAmount <= this.currentHighestPrice) {
             throw new InvalidBidException("Giá phải cao hơn giá hiện tại:" + currentHighestPrice);
         }
 
-        Duration timeRemaining = Duration.between(LocalDateTime.now(), this.endTime);
-        if (timeRemaining.getSeconds() < 10) {
-            this.endTime = LocalDateTime.now().plusSeconds(30);  // Gia hạn thêm 30 giây
-            System.out.println("[Anti-Sniping] Tự động gia hạn phiên ID " + auctionId +
-                    " do có người bid sát giờ!");
-        }
+        // 🌟 ĐÃ XÓA ĐOẠN GIA HẠN NGẦM 30 GIÂY TẠI ĐÂY!
+        // Toàn bộ logic gia hạn Anti-Sniping nay đã được kiểm soát tập trung tại AuctionService.java
 
         this.currentHighestPrice = bidAmount;
         this.winningBid = new BidTransaction(bidderId, bidAmount);
-
-        // 🎯 VÁ LỖI CỐT LÕI: Luôn luôn trả về true khi đặt giá thành công vượt qua các chốt chặn!
         return true;
     }
 
-    /**
-     * Logic kết thúc phiên
-     */
     public synchronized void endAuction()  {
-        // Hàm này  làm nhiệm vụ cập nhật biến trạng thái (dùng lúc khởi động Server)
         if (this.status != AuctionStatus.RUNNING && this.status != AuctionStatus.OPEN) {
             return;
         }
@@ -104,14 +79,12 @@ public class Auction implements Serializable {
         }
     }
 
-    // Các hàm phụ trợ chuyển trạng thái sau khi thanh toán
     public void markAsPaid() {
         if (this.status == AuctionStatus.FINISHED && winningBid != null) {
             this.status = AuctionStatus.PAID;
         }
     }
 
-    // Getters
     public AuctionStatus getStatus() { return status; }
     public double getCurrentHighestPrice() { return currentHighestPrice; }
     public BidTransaction getWinningBid() { return winningBid; }
@@ -121,7 +94,6 @@ public class Auction implements Serializable {
     public Item getItem() { return item; }
     public LocalDateTime getStartTime() { return startTime; }
     public double getStartPrice() { return startPrice; }
-    // Setters
 
     public void setStartPrice(double startPrice) { this.startPrice = startPrice; }
     public void setStartTime(LocalDateTime startTime) { this.startTime = startTime; }
@@ -131,10 +103,8 @@ public class Auction implements Serializable {
     public void setEndTime(LocalDateTime endTime) { this.endTime=endTime;}
     public void setItem(Item item) { this.item = item; }
 
-
     public synchronized void setStatus(AuctionStatus status) {
         this.status = status;
-        // Nếu trạng thái mới là trạng thái kết thúc, chúng ta cần dừng scheduler
         if (status == AuctionStatus.FINISHED || status == AuctionStatus.CANCELED || status == AuctionStatus.PAID) {
             if (scheduler != null && !scheduler.isShutdown()) {
                 scheduler.shutdown();
