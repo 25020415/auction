@@ -6,7 +6,7 @@ import java.sql.SQLException;
 
 public class DBConnection {
     // Đường dẫn tới kho btltnc trên MySQL máy cậu
-    private static final String HOST = "localhost";
+    private static final String HOST = "192.168.33.113";
     private static final String PORT = "3306";
     private static final String DATABASE = "auction_system";
 

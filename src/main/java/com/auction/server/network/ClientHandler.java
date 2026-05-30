@@ -345,6 +345,7 @@ public class ClientHandler implements Runnable {
             out.flush();
             String broadcastMsg = "UPDATE_PRICE|" + auctionId + "|" + amount + "|" + authService.getCurrentUser().getUsername();
             com.auction.server.network.ClientManager.getInstance().broadcast(broadcastMsg);
+            System.out.println("Đang broadcast giá mới cho tất cả client");
         } catch (Exception e) {
             out.writeObject("BID_FAILED|" + e.getMessage());
         }
