@@ -214,42 +214,4 @@ public class LoginController implements AuctionEventListener {
             }
         });
     }
-
-    @Override
-    public void onPriceUpdated(long auctionId, double newPrice, String bidderName, String timeStamp) {
-        System.out.println("Sản phẩm " + auctionId + " có giá mới: " + newPrice + " đặt bởi: " + bidderName);
-    }
-
-    @Override
-    public void onAuctionListReceived(List<Auction> auctions) {
-        if (MainDashboardController.instance != null) {
-            MainDashboardController.instance.updateTableData(auctions);
-        }
-    }
-
-    @Override
-    public void onBidResponse(boolean success, String message) {
-        Platform.runLater(() -> {
-            if (success) {
-                showAlert("Đặt giá thành công!");
-            } else {
-                showAlert("Đặt giá thất bại: " + message);
-            }
-        });
-    }
-
-    @Override
-    public void onBidHistoryReceived(List<BidTransaction> history) {}
-
-    @Override
-    public void onUserListReceived(List<User> list) {}
-
-    @Override public void onRefreshRequested() {}
-
-    @Override
-    public void onTimeExtended(long auctionId, java.time.LocalDateTime newEndTime, int currentExt, int maxExt) {}
-
-    @Override public void onForceLogout(long userId) {}
-
-    @Override public void onRoomClosed(long auctionId) {}
 }

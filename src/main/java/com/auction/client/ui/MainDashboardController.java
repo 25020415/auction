@@ -405,12 +405,6 @@ public class MainDashboardController implements com.auction.client.network.Aucti
     }
 
     @Override
-    public void onLoginResponse(boolean success, Object data) {}
-
-    @Override
-    public void onRegisterResponse(boolean success, String message) {}
-
-    @Override
     public void onBidResponse(boolean success, String message) {
         javafx.application.Platform.runLater(() -> {
             javafx.scene.control.Alert alert = new javafx.scene.control.Alert(
@@ -506,9 +500,6 @@ public class MainDashboardController implements com.auction.client.network.Aucti
             lastOpenedRoom.loadBidHistory(history);
         }
     }
-
-    @Override
-    public void onUserListReceived(List<User> list) {}
 
     @Override
     public void onRefreshRequested() {
