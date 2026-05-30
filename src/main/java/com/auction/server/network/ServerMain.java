@@ -1,5 +1,7 @@
 package com.auction.server.network;
 
+import com.auction.common.ConfigLoader;
+
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.concurrent.Executors;
@@ -7,7 +9,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 public class ServerMain {
-    private static final int PORT = 9999;
+    private static final int PORT = ConfigLoader.getPort();
 
     public static void main(String[] args) {
 

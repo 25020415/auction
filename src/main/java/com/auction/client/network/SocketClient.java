@@ -1,5 +1,6 @@
 package com.auction.client.network;
 
+import com.auction.common.ConfigLoader;
 import com.auction.common.models.*;
 import java.io.*;
 import java.net.Socket;
@@ -13,8 +14,8 @@ public class SocketClient {
     private ObjectOutputStream out;
     private ObjectInputStream in;
     private static SocketClient instance;
-    private final String HOST = "127.0.0.1";
-    private final int PORT = 9999;
+    private final String HOST = ConfigLoader.getHost();;
+    private final int PORT = ConfigLoader.getPort();
 
     private volatile Thread listenerThread;
     private volatile ClientListener clientListener;
