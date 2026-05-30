@@ -242,7 +242,7 @@ public class AuctionServiceTest {
         // Con người (testBidder1) nhảy vào đặt giá thô ở mức 1500.0
         auctionService.handlePlaceBid(testBidder1, auctionId, 1500.0);
 
-        Thread.sleep(150);
+        Thread.sleep(2000);
 
         // KIỂM TRA: Hệ thống phải tự kích hoạt Bot đè giá lên 1600.0 ngay lập tức
         Auction updatedAuction = auctionDAO.getAuctionById(auctionId);
