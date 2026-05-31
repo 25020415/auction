@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.control.*?>
+<?import javafx.geometry.Insets?>
+
+<VBox spacing="15" prefWidth="600" prefHeight="450" style="-fx-background-color: #f8f9fa;"
+      xmlns="http://javafx.com/javafx/8" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.auction.client.ui.BanUserController">
+    <padding>
+        <Insets top="20" right="20" bottom="20" left="20"/>
+    </padding>
+
+    <Label text="QUẢN LÝ &amp; KHÓA TÀI KHOẢN NGƯỜI DÙNG" style="-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #2c3e50;"/>
+
+    <HBox spacing="10" alignment="CENTER_LEFT">
+        <Label text="Tìm tên người dùng:" style="-fx-font-weight: bold;"/>
+        <TextField fx:id="txtSearchName" promptText="Nhập tên cần tìm..." HBox.hgrow="ALWAYS" onKeyReleased="#handleSearch"/>
+    </HBox>
+
+    <TableView fx:id="tableUsers" VBox.vgrow="ALWAYS">
+        <columns>
+            <TableColumn fx:id="colUserId" text="Mã ID" prefWidth="80"/>
+            <TableColumn fx:id="colUsername" text="Tên tài khoản" prefWidth="180"/>
+            <TableColumn fx:id="colRole" text="Vai trò (Role)" prefWidth="120"/>
+            <TableColumn fx:id="colStatus" text="Trạng thái" prefWidth="150"/>
+        </columns>
+    </TableView>
+
+    <HBox spacing="10" alignment="CENTER_RIGHT">
+        <Button fx:id="btnToggleBan" text="Khóa tài khoản (Ban)" onAction="#handleToggleBanStatus"
+                style="-fx-background-color: #c0392b; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8 15;"/>
+        <Button text="Đóng" onAction="#handleClose"
+                style="-fx-background-color: #7f8c8d; -fx-text-fill: white; -fx-padding: 8 15;"/>
+    </HBox>
+</VBox>

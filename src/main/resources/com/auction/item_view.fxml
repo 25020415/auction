@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.control.*?>
+<?import javafx.geometry.Insets?>
+
+<?import javafx.scene.layout.StackPane?>
+<VBox spacing="15" alignment="CENTER" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.auction.client.ui.ItemController">
+    <padding>
+        <Insets top="20" right="20" bottom="20" left="20"/>
+    </padding>
+
+    <Label fx:id="lblHeader" text="THÊM SẢN PHẨM ĐẤU GIÁ" style="-fx-font-size: 18px; -fx-font-weight: bold;"/>
+
+    <ComboBox fx:id="cbType" promptText="Chọn loại sản phẩm (ART/ ELECTRONICS/ VEHICLE)" prefWidth="300" onAction="#handleTypeChange"/>
+    <TextField fx:id="txtTitle" promptText="Tên sản phẩm"/>
+    <TextField fx:id="txtDescription" promptText="Mô tả"/>
+    <StackPane prefWidth="300">
+        <VBox fx:id="paneElectronics" spacing="10" visible="false" managed="false">
+            <TextField fx:id="txtWarrantyMonths" promptText="Số tháng bảo hành (Số nguyên, ví dụ: 12)"/>
+        </VBox>
+
+        <VBox fx:id="paneArt" spacing="10" visible="false" managed="false">
+            <TextField fx:id="txtArtistName" promptText="Tên họa sĩ / Tác giả"/>
+        </VBox>
+
+        <VBox fx:id="paneVehicle" spacing="10" visible="false" managed="false">
+            <TextField fx:id="txtBrand" promptText="Thương hiệu (Ví dụ: Toyota, Honda)"/>
+        </VBox>
+    </StackPane>
+    <TextField fx:id="txtStartPrice" promptText="Giá khởi điểm (Phải là Số)"/>
+
+    <VBox spacing="5" alignment="CENTER_LEFT" maxWidth="300">
+        <Label text="Thời gian bắt đầu:" style="-fx-font-weight: bold;"/>
+        <HBox spacing="5" alignment="CENTER_LEFT">
+            <DatePicker fx:id="dpStartDate" prefWidth="150" promptText="Chọn ngày"/>
+
+            <Spinner fx:id="spStartHour" prefWidth="70" editable="true"/>
+            <Label text=":"/>
+            <Spinner fx:id="spStartMinute" prefWidth="70" editable="true"/>
+        </HBox>
+
+    </VBox>
+    <TextField fx:id="txtDuration" promptText="Thời gian đấu giá (phút)"/>
+
+    <Button fx:id="btnSubmit" text="Tạo" onAction="#handleSendItem" style="-fx-background-color: #4CAF50; -fx-text-fill: white; -fx-font-weight: bold;"/>
+    <Label fx:id="lblStatus" text=""/>
+</VBox>

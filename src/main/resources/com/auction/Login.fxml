@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox alignment="CENTER" prefWidth="311.55555555555554" spacing="15" style="-fx-background-color:#d3dedd;" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.auction.client.ui.LoginController">
+
+    <padding>
+        <Insets bottom="20" left="40" right="40" top="20" />
+    </padding>
+
+    <Label style="-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #2c3e50;" text="HỆ THỐNG ĐẤU GIÁ" textAlignment="CENTER" wrapText="true" />
+
+    <HBox alignment="CENTER" spacing="15">
+        <Button fx:id="btnSelectLogin" onAction="#switchToLogin" style="-fx-background-radius: 20; -fx-padding: 8 20;" text="Đăng nhập" />
+
+        <Button fx:id="btnSelectRegister" onAction="#switchToRegister" style="-fx-background-radius: 20; -fx-padding: 8 20;" text="Đăng ký" />
+    </HBox>
+
+    <Separator />
+
+    <VBox alignment="CENTER_LEFT" maxWidth="300" spacing="10">
+        <VBox fx:id="boxID" managed="false" spacing="10" visible="false">
+            <Label text="ID:" />
+            <TextField fx:id="txtID" promptText="ID.." />
+        </VBox>
+
+        <Label text="Tên đăng nhập:" />
+        <TextField fx:id="txtUser" promptText="Username..." />
+
+        <Label text="Mật khẩu:" />
+        <PasswordField fx:id="txtPass" promptText="Password..." />
+
+        <VBox fx:id="boxRole" managed="false" spacing="10" visible="false">
+            <Label text="Chọn vai trò:" />
+            <ComboBox fx:id="cbRole" prefWidth="300" />
+        </VBox>
+    </VBox>
+
+    <Button fx:id="btnAction" onAction="#handleSubmit" style="-fx-background-color: #3498db; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 10 40;" text="XÁC NHẬN" />
+
+    <Label fx:id="lblStatus" text="..." textFill="#191a1c" />
+</VBox>

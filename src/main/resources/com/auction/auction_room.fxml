@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.chart.*?>
+<?import javafx.geometry.Insets?>
+
+<BorderPane xmlns="http://javafx.com/javafx/8" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.auction.client.ui.AuctionRoomController"
+            prefWidth="1000" prefHeight="650" style="-fx-background-color: #f4f6f7;">
+    <top>
+        <HBox spacing="20" style="-fx-background-color: #2c3e50;" alignment="CENTER_LEFT">
+            <padding><Insets top="10" right="20" bottom="10" left="20"/></padding>
+            <Label text="PHÒNG ĐẤU GIÁ TRỰC TUYẾN" style="-fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 18px;"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="lblAntiSnipeAlert" text="Đã gia hạn thêm thời gian!" visible="false" style="-fx-text-fill: #f1c40f; -fx-font-weight: bold;"/>
+            <Label fx:id="lblTimeLeft" text="05:00" style="-fx-text-fill: #e74c3c; -fx-background-color: white; -fx-padding: 5 15; -fx-background-radius: 5; -fx-font-weight: bold; -fx-font-size: 16px;"/>
+        </HBox>
+    </top>
+
+    <center>
+        <SplitPane dividerPositions="0.45" style="-fx-background-color: transparent;">
+            
+            <!-- CỘT TRÁI: ĐẶT GIÁ & AUTO-BID -->
+            <VBox spacing="15">
+                <padding><Insets top="20" right="20" bottom="20" left="20"/></padding>
+                <Label fx:id="lblItemTitle" text="Tên Sản Phẩm" style="-fx-font-size: 22px; -fx-font-weight: bold;"/>
+                <Label fx:id="lblItemDesc" text="Mô tả chi tiết sản phẩm..." wrapText="true"/>
+                <VBox spacing="8" style="-fx-background-color: #fcfcfc; -fx-padding: 10; -fx-background-radius: 6; -fx-border-color: #eaeded;">
+
+                    <HBox spacing="5">
+                        <Label text="Danh mục:" style="-fx-font-weight: bold; -fx-text-fill: #7f8c8d;"/>
+                        <Label fx:id="lblItemType" text="---" style="-fx-text-fill: #2c3e50; -fx-font-weight: bold;"/>
+                    </HBox>
+
+                    <StackPane alignment="CENTER_LEFT">
+                        <HBox fx:id="boxElectronics" spacing="5" visible="false" managed="false">
+                            <Label text="Thời gian bảo hành:" style="-fx-font-weight: bold; -fx-text-fill: #7f8c8d;"/>
+                            <Label fx:id="lblWarranty" text="---" style="-fx-text-fill: #e67e22; -fx-font-weight: bold;"/>
+                        </HBox>
+
+                        <HBox fx:id="boxArt" spacing="5" visible="false" managed="false">
+                            <Label text="Họa sĩ / Tác giả:" style="-fx-font-weight: bold; -fx-text-fill: #7f8c8d;"/>
+                            <Label fx:id="lblArtist" text="---" style="-fx-text-fill: #9b59b6; -fx-font-weight: bold;"/>
+                        </HBox>
+
+                        <HBox fx:id="boxVehicle" spacing="5" visible="false" managed="false">
+                            <Label text="Hãng:" style="-fx-font-weight: bold; -fx-text-fill: #7f8c8d;"/>
+                            <Label fx:id="lblBrand" text="---" style="-fx-text-fill: #2980b9; -fx-font-weight: bold;"/>
+                        </HBox>
+                    </StackPane>
+                </VBox>
+                <VBox alignment="CENTER" spacing="5" style="-fx-background-color: white; -fx-padding: 15; -fx-background-radius: 8; -fx-border-color: #bdc3c7;">
+                    <Label text="GIÁ CAO NHẤT HIỆN TẠI" style="-fx-text-fill: #7f8c8d;"/>
+                    <Label fx:id="lblCurrentPrice" text="0 VND" style="-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #27ae60;"/>
+                    <Label fx:id="lblHighestBidder" text="Người giữ giá: ---" style="-fx-text-fill: #2980b9;"/>
+                </VBox>
+
+                <VBox fx:id="biddingSection" spacing="10">
+                    <Label text="1. Đặt giá thủ công:" style="-fx-font-weight: bold;"/>
+                    <HBox spacing="10">
+                        <TextField fx:id="txtManualBid" promptText="Nhập mức giá..." HBox.hgrow="ALWAYS"/>
+                        <Button text="BID" onAction="#handleManualBid" style="-fx-background-color: #3498db; -fx-text-fill: white; -fx-font-weight: bold;"/>
+                    </HBox>
+                    <Label fx:id="lblBidStatus" text="" style="-fx-text-fill: red;"/>
+
+                    <Separator/>
+
+                    <Label text="2. Cài đặt Auto-Bidding:" style="-fx-font-weight: bold; -fx-text-fill: #8e44ad;"/>
+                    <GridPane vgap="10" hgap="10">
+                        <Label text="Giá tối đa (Max):" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                        <TextField fx:id="txtMaxBid" promptText="VD: 10000000" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                        <Label text="Bước giá:" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                        <TextField fx:id="txtIncrement" promptText="VD: 500000" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+                    </GridPane>
+                    <Button fx:id="btnAutoBid" text="Bật Auto-Bid" onAction="#handleToggleAutoBid" style="-fx-background-color: #8e44ad; -fx-text-fill: white; -fx-font-weight: bold;"/>
+                    <Label fx:id="lblAutoBidStatus" text="Trạng thái: Đang tắt" style="-fx-text-fill: #7f8c8d; -fx-font-style: italic;"/>
+                </VBox>
+            </VBox>
+
+            <!-- CỘT PHẢI: BIỂU ĐỒ & LỊCH SỬ -->
+            <VBox spacing="10" style="-fx-background-color: white;">
+                <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
+                
+                <LineChart fx:id="priceChart" title="Biểu Đồ Lịch Sử Giá" VBox.vgrow="ALWAYS" animated="false">
+                    <xAxis>
+                        <CategoryAxis label="Thời gian" fx:id="xAxis"/>
+                    </xAxis>
+                    <yAxis>
+                        <NumberAxis label="Giá (VND)" fx:id="yAxis" forceZeroInRange="false"/>
+                    </yAxis>
+                </LineChart>
+
+                <Label text="Lịch sử giao dịch (Realtime):" style="-fx-font-weight: bold;"/>
+                <ListView fx:id="listBidHistory" prefHeight="150"/>
+            </VBox>
+        </SplitPane>
+    </center>
+</BorderPane>
