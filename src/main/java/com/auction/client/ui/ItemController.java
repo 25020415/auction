@@ -139,7 +139,8 @@ public class ItemController {
             }
 
             String extraInfo="";
-            if ("ELECTRONICS".equalsIgnoreCase(type)) {                int warranty = Integer.parseInt(txtWarrantyMonths.getText().trim());
+            if ("ELECTRONICS".equalsIgnoreCase(type)) {
+                int warranty = Integer.parseInt(txtWarrantyMonths.getText().trim());
                 extraInfo  = "{\"warrantyMonths\":" + warranty + "}";
             } else if ("ART".equalsIgnoreCase(type)) {
                 String artist = txtArtistName.getText().trim();

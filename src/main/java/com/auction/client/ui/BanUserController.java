@@ -144,15 +144,4 @@ public class BanUserController implements AuctionEventListener {
         SocketClient.getInstance().setEventListener(MainDashboardController.instance);
         ((Stage) txtSearchName.getScene().getWindow()).close();
     }
-
-    @Override public void onPriceUpdated(long id, double p, String b, String t) {}
-    @Override public void onAuctionListReceived(List<Auction> a) {}
-    @Override public void onLoginResponse(boolean s, Object d) {}
-    @Override public void onRegisterResponse(boolean s, String m) {}
-    @Override public void onBidResponse(boolean s, String m) {}
-    @Override public void onBidHistoryReceived(List<BidTransaction> h) {}
-    @Override public void onRefreshRequested() {}
-    @Override public void onTimeExtended(long auctionId, java.time.LocalDateTime newEndTime, int currentExt, int maxExt) {}
-    @Override public void onForceLogout(long userId) {}
-    @Override public void onRoomClosed(long auctionId) {}
 }
