@@ -9,12 +9,10 @@ import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.chart.LineChart;
 import javafx.scene.chart.XYChart;
-import javafx.scene.control.Label;
-import javafx.scene.control.ListView;
-import javafx.scene.control.TextField;
+import javafx.scene.control.*;
+
 import java.text.SimpleDateFormat;
 import java.util.Date;
-import javafx.scene.control.Button;
 
 public class AuctionRoomController {
 
@@ -407,8 +405,6 @@ public class AuctionRoomController {
     // Hiển thị thông báo người thắng cho những người chơi khác trong phòng
     public void showLoserNotification(String winnerName, String itemTitle) {
         Platform.runLater(() -> {
-            System.out.println("[Client] Đã nhận lệnh báo thua cho sản phẩm: " + itemTitle);
-
             // 🌟 CHỐT CHẶN BẢO MẬT: Ép chết trạng thái trên bộ nhớ Client thành FINISHED
             if (currentAuction != null) currentAuction.setStatus(com.auction.common.models.AuctionStatus.FINISHED);
             isClosedAlertShowing = true; // Khóa chức năng update giá
@@ -419,19 +415,7 @@ public class AuctionRoomController {
             if (biddingSection != null) biddingSection.setVisible(false);
 
             // Bắn Popup
-            javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION);
-            alert.setTitle("Kết thúc phiên đấu giá");
-            alert.setHeaderText("Phiên đấu giá đã kết thúc!");
-            alert.setContentText("Người dùng '" + winnerName + "' đã thắng sản phẩm " + itemTitle + ".");
-
-            // Ép popup Focus nổi lên trên cùng
-            if (myStage != null) {
-                myStage.toFront();
-                myStage.requestFocus();
-                alert.initOwner(myStage);
-            }
-
-            alert.show();
+            Notify.show (Alert.AlertType.INFORMATION, "Kết thúc phiên đấu giá", "Phiên đấu giá đã kết thúc!", "Người dùng '" + winnerName + "' đã thắng sản phẩm " + itemTitle + ".", myStage);
         });
     }
 
@@ -446,22 +430,7 @@ public class AuctionRoomController {
             lblTimeLeft.setText("Đã kết thúc");
             if (biddingSection != null) biddingSection.setVisible(false);
 
-            javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION);
-            alert.setTitle("Kết thúc phiên đấu giá");
-            alert.setHeaderText("Phiên đấu giá đã khép lại!");
-            alert.setContentText("Sản phẩm '" + itemTitle + "' đã hết thời gian nhưng không có ai tham gia đặt giá.");
-
-            alert.getDialogPane().setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
-            alert.getDialogPane().setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-
-            // Ép popup nổi lên trên cùng
-            if (myStage != null) {
-                myStage.toFront();
-                myStage.requestFocus();
-                alert.initOwner(myStage);
-            }
-
-            alert.show();
+            Notify.show(Alert.AlertType.INFORMATION,"Kết thúc phiên đấu giá", "Phiên đấu giá đã khép lại!", "Sản phẩm '" + itemTitle + "' đã hết thời gian nhưng không có ai tham gia đặt giá.", myStage);
         });
     }
 
@@ -480,12 +449,17 @@ public class AuctionRoomController {
             }
 
             // Hiện popup hủy phòng (Tiến trình sẽ bị chặn đứng tại dòng này cho đến khi user bấm OK)
-            javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.WARNING);
+            Alert alert = new Alert(javafx.scene.control.Alert.AlertType.WARNING);
             alert.setTitle("Thông báo khẩn");
             alert.setHeaderText("Phiên đấu giá đã bị dừng khẩn cấp!");
             alert.setContentText("Phiên đấu giá này vừa bị Admin gỡ bỏ, hoặc tài khoản của bạn/người bán đã bị khóa.");
             alert.getDialogPane().setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
             alert.getDialogPane().setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+            if (myStage != null) {
+                myStage.toFront();
+                myStage.requestFocus();
+                alert.initOwner(myStage);
+            }
             alert.showAndWait();
 
             // Sau khi user bấm OK, tắt cờ và đóng cửa sổ phòng

@@ -6,6 +6,8 @@ import com.auction.common.models.Auction;
 import com.auction.common.models.BidTransaction;
 import com.auction.common.models.User;
 import com.auction.common.models.UserStatus;
+import javafx.beans.property.SimpleLongProperty;
+import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
@@ -25,25 +27,27 @@ public class BanUserController implements AuctionEventListener {
     @FXML private TableColumn<User, String> colStatus;
     @FXML private Button btnToggleBan;
 
+
     private ObservableList<User> masterUserData = FXCollections.observableArrayList();
     private FilteredList<User> filteredUserData;
+    private Stage myStage;
 
     @FXML
     public void initialize() {
         SocketClient.getInstance().setEventListener((AuctionEventListener) this);
         // 2. Cấu hình các cột
         colUserId.setCellValueFactory(cellData ->
-                new javafx.beans.property.SimpleLongProperty(cellData.getValue().getId()).asObject()
+                new SimpleLongProperty(cellData.getValue().getId()).asObject()
         );
         colUsername.setCellValueFactory(new PropertyValueFactory<>("username"));
         colRole.setCellValueFactory(cellData ->
-                new javafx.beans.property.SimpleStringProperty(cellData.getValue().getRole() != null ? cellData.getValue().getRole().name() : "")
+                new SimpleStringProperty(cellData.getValue().getRole() != null ? cellData.getValue().getRole().name() : "")
         );
         colStatus.setCellValueFactory(cellData ->{
             User u = cellData.getValue();
             // Đọc trạng thái Enum ra chuỗi chữ hoa chữ thường chuẩn chỉ
             String statusStr = (u.getStatus() != null) ? u.getStatus().name() : "ACTIVE";
-            return new javafx.beans.property.SimpleStringProperty(statusStr);
+            return new SimpleStringProperty(statusStr);
         });
 
         filteredUserData = new FilteredList<>(masterUserData, p -> true);
@@ -70,6 +74,11 @@ public class BanUserController implements AuctionEventListener {
         }
     }
 
+    public void setMyStage(Stage stage) {
+        this.myStage = stage;
+    }
+
+
     // 🌟 ĐÂY LÀ HÀM HỨNG DỮ LIỆU TỪ SERVER ĐỔ VỀ REAL-TIME
     public void onUserListReceived(List<User> users) {
         javafx.application.Platform.runLater(() -> {
@@ -80,9 +89,6 @@ public class BanUserController implements AuctionEventListener {
         });
     }
 
-    /**
-     * Tự động lọc real-time khi bấm phím trong ô tìm kiếm
-     */
     @FXML
     private void handleSearch() {
         String searchText = txtSearchName.getText().toLowerCase().trim();
@@ -92,19 +98,15 @@ public class BanUserController implements AuctionEventListener {
             if (searchText == null || searchText.isEmpty()) {
                 return true;
             }
-            // So sánh tên tài khoản (chuyển về viết thường để tìm chính xác)
             return user.getUsername().toLowerCase().contains(searchText);
         });
     }
 
-    /**
-     * Thực hiện xóa/khóa tài khoản được chọn từ danh sách đã lọc
-     */
     @FXML
     private void handleToggleBanStatus() {
         User selectedUser = tableUsers.getSelectionModel().getSelectedItem();
         if (selectedUser == null) {
-            showAlert(Alert.AlertType.WARNING, "Thông báo", "Vui lòng chọn một người dùng từ danh sách!");
+            Notify.show(Alert.AlertType.WARNING, "Thông báo",null, "Vui lòng chọn một người dùng từ danh sách!",myStage);
             return;
         }
 
@@ -125,23 +127,24 @@ public class BanUserController implements AuctionEventListener {
                         SocketClient.getInstance().sendBanUserRequest(selectedUser.getId());
                     }
                 } catch (Exception e) {
-                    showAlert(Alert.AlertType.ERROR, "Lỗi", "Không thể gửi lệnh: " + e.getMessage());
+                    Notify.show(Alert.AlertType.ERROR, "Lỗi", null,"Không thể gửi lệnh: " + e.getMessage(), myStage);
                 }
             }
         });
     }
 
-    private void showAlert(Alert.AlertType type, String title, String message) {
-        Alert alert = new Alert(type);
-        alert.setTitle(title);
-        alert.setHeaderText(null);
-        alert.setContentText(message);
-        alert.showAndWait();
+    @FXML
+    private void handleClose(javafx.event.ActionEvent event) {
+        // 1. Trả lại EventListener cho Dashboard trước khi đóng
+        if (MainDashboardController.instance != null) {
+            SocketClient.getInstance().setEventListener(MainDashboardController.instance);
+        }
+
+        // 2. Lấy Stage từ chính nút bấm đã gọi sự kiện này
+        Stage stage = (Stage) ((javafx.scene.Node) event.getSource()).getScene().getWindow();
+        if (stage != null) {
+            stage.close();
+        }
     }
 
-    @FXML private void handleClose() {
-        // Khi đóng popup này, nhớ trả lại quyền lắng nghe sự kiện cho màn hình Dashboard chính
-        SocketClient.getInstance().setEventListener(MainDashboardController.instance);
-        ((Stage) txtSearchName.getScene().getWindow()).close();
-    }
 }

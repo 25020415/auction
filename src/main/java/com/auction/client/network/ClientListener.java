@@ -1,17 +1,24 @@
 package com.auction.client.network;
 
+import com.auction.common.models.BidTransaction;
 import com.auction.common.models.User;
 import com.auction.client.ui.ItemController;
 import com.auction.client.ui.MainDashboardController;
 import javafx.application.Platform;
+import javafx.scene.control.Alert;
+
 import java.io.EOFException;
 import java.io.ObjectInputStream;
 import java.net.SocketException;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class ClientListener implements Runnable {
     private ObjectInputStream in;
     private volatile AuctionEventListener listener;
+    private static final Logger logger = Logger.getLogger(ClientListener.class.getName());
 
     public ClientListener(ObjectInputStream in, AuctionEventListener listener) {
         this.in = in;
@@ -29,7 +36,7 @@ public class ClientListener implements Runnable {
                 try {
                     obj = in.readObject(); // blocking
                 } catch (EOFException | SocketException eof) {
-                    System.out.println("[ClientListener] Stream/socket đóng, thoát listener.");
+                    logger.info(" Stream/socket đóng, thoát listener.");
                     break;
                 }
 
@@ -47,29 +54,30 @@ public class ClientListener implements Runnable {
                         Object firstElement = list.get(0);
 
                         // 1. Nếu phần tử đầu tiên là dòng dữ liệu User
-                        if (firstElement instanceof com.auction.common.models.User) {
-                            System.out.println("[ClientListener] Đang chuyển tiếp danh sách " + list.size() + " Người dùng tới giao diện.");
-                            Platform.runLater(() -> listener.onUserListReceived((List<com.auction.common.models.User>) list));
+                        if (firstElement instanceof User) {
+                            logger.info("[ClientListener] Đang chuyển tiếp danh sách " + list.size() + " người dùng tới giao diện.");
+                            Platform.runLater(() -> listener.onUserListReceived((List<User>) list));
                         }
                         // 2. Nếu phần tử đầu tiên là dòng dữ liệu Auction
                         else if (firstElement instanceof com.auction.common.models.Auction) {
-                            System.out.println("[ClientListener] Đang chuyển tiếp danh sách " + list.size() + " Phiên đấu giá tới giao diện.");
+                            logger.info("[ClientListener] Đang chuyển tiếp danh sách " + list.size() + " phiên đấu giá tới giao diện.");
                             Platform.runLater(() -> listener.onAuctionListReceived((List) list));
                         }
                         // 3. (Tùy chọn) Nếu hệ thống có thêm lịch sử đặt giá
-                        else if (firstElement instanceof com.auction.common.models.BidTransaction) {
-                            Platform.runLater(() -> listener.onBidHistoryReceived((List<com.auction.common.models.BidTransaction>) list));
+                        else if (firstElement instanceof BidTransaction) {
+                            logger.info("[ClientListener] Đang chuyển tiếp danh sách " + list.size() + " lịch sử đặt giá tới giao diện.");
+                            Platform.runLater(() -> listener.onBidHistoryReceived((List<BidTransaction>) list));
                         }
                     } else {
                         // Nếu danh sách rỗng hoàn toàn, cứ đẩy tạm về danh sách đấu giá để clear bảng
                         Platform.runLater(() -> listener.onAuctionListReceived((List) list));
                     }
                 } else {
-                    System.out.println("[ClientListener] Nhận object không xác định: " + obj.getClass());
+                    logger.info("[ClientListener] Nhận object không xác định: " + obj.getClass());
                 }
             }
         } catch (Exception e) {
-            System.out.println("[ClientListener] Listener terminated: " + e.getMessage());
+            logger.severe("[ClientListener] Listener terminated: " + e.getMessage());
         }
     }
 
@@ -85,7 +93,7 @@ public class ClientListener implements Runnable {
                         Platform.runLater(() -> listener.onLoginResponse(true, userObj));
                     }
                 } catch (Exception e) {
-                    System.err.println("Lỗi đọc dữ liệu User sau khi đăng nhập thành công.");
+                    logger.log(Level.SEVERE, "Lỗi đọc dữ liệu User sau khi đăng nhập", e);
                 }
                 break;
             case "LOGIN_FAILED":
@@ -99,11 +107,10 @@ public class ClientListener implements Runnable {
             case "REGISTER_FAILED":
                 Platform.runLater(() -> listener.onRegisterResponse(false, parts.length > 1 ? parts[1] : "Unknown"));
                 break;
-
             case "CREATE_SUCCESS":
                 Platform.runLater(() -> {
                     // 1. Thông báo cho người dùng
-                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION);
+                    Alert alert = new Alert( Alert.AlertType.INFORMATION);
                     alert.setTitle("Thành công");
                     alert.setHeaderText(null);
                     alert.setContentText("Đã tạo phiên đấu giá thành công!");
@@ -124,7 +131,7 @@ public class ClientListener implements Runnable {
             case "CREATE_FAILED":
                 String reason = parts.length > 1 ? parts[1] : "Lỗi không xác định từ Server";
                 Platform.runLater(() -> {
-                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
+                    Alert alert = new Alert( Alert.AlertType.ERROR);
                     alert.setTitle("Thất bại");
                     alert.setHeaderText(null);
                     alert.setContentText("Không thể tạo phiên: " + reason);
@@ -145,10 +152,10 @@ public class ClientListener implements Runnable {
                 try {
                     Object historyObj = in.readObject();
                     if (historyObj instanceof List) {
-                        Platform.runLater(() -> listener.onBidHistoryReceived((List<com.auction.common.models.BidTransaction>) historyObj));
+                        Platform.runLater(() -> listener.onBidHistoryReceived((List<BidTransaction>) historyObj));
                     }
                 } catch (Exception e) {
-                    System.err.println("Lỗi đọc lịch sử: " + e.getMessage());
+                    logger.log(Level.SEVERE, "Lỗi đọc lịch sử đặt giá", e);
                 }
                 break;
 
@@ -165,7 +172,7 @@ public class ClientListener implements Runnable {
 
             case "AUTOBID_SUCCESS":
                 Platform.runLater(() -> {
-                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION);
+                    Alert alert = new Alert( Alert.AlertType.INFORMATION);
                     alert.setTitle("Thành công");
                     alert.setHeaderText(null);
                     alert.setContentText("Cài đặt Auto-Bid thành công! Hệ thống sẽ tự động trả giá giúp bạn.");
@@ -176,7 +183,7 @@ public class ClientListener implements Runnable {
             case "AUTOBID_FAILED":
                 String autoBidErr = parts.length > 1 ? parts[1] : "Lỗi không xác định";
                 Platform.runLater(() -> {
-                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
+                    Alert alert = new Alert( Alert.AlertType.ERROR);
                     alert.setTitle("Thất bại");
                     alert.setHeaderText(null);
                     alert.setContentText("Không thể cài đặt Auto-Bid: " + autoBidErr);
@@ -195,7 +202,7 @@ public class ClientListener implements Runnable {
             case "UPDATE_STATUS_FAILED":
                 String statusErr = parts.length > 1 ? parts[1] : "Không thể cập nhật trạng thái!";
                 Platform.runLater(() -> {
-                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
+                    Alert alert = new Alert( Alert.AlertType.ERROR);
                     alert.setTitle("Lỗi giao dịch");
                     alert.setHeaderText(null);
                     alert.setContentText(statusErr); // Hiện thông báo lỗi chi tiết
@@ -209,15 +216,15 @@ public class ClientListener implements Runnable {
                     long winId = Long.parseLong(parts[2]);
                     String winName = parts[3];
                     String title = parts[4];
-                    if (com.auction.client.ui.MainDashboardController.instance != null) {
-                        com.auction.client.ui.MainDashboardController.instance.handleAuctionWinner(aucId, winId, winName, title);
+                    if (MainDashboardController.instance != null) {
+                        MainDashboardController.instance.handleAuctionWinner(aucId, winId, winName, title);
                     }
                 }
                 break;
 
             case "BAN_USER_SUCCESS":
                 Platform.runLater(() -> {
-                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION);
+                    Alert alert = new Alert( Alert.AlertType.INFORMATION);
                     alert.setTitle("Thành công");
                     alert.setHeaderText(null);
                     alert.setContentText("Đã khóa tài khoản thành công!");
@@ -228,7 +235,7 @@ public class ClientListener implements Runnable {
             case "BAN_USER_FAILED":
                 String errReason = parts.length > 1 ? parts[1] : "Lỗi không xác định";
                 Platform.runLater(() -> {
-                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
+                    Alert alert = new Alert( Alert.AlertType.ERROR);
                     alert.setTitle("Thất bại");
                     alert.setContentText("Không thể khóa tài khoản: " + errReason);
                     alert.showAndWait();
@@ -237,7 +244,7 @@ public class ClientListener implements Runnable {
 
             case "UNBAN_USER_SUCCESS":
                 Platform.runLater(() -> {
-                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION);
+                    Alert alert = new Alert( Alert.AlertType.INFORMATION);
                     alert.setTitle("Thành công");
                     alert.setHeaderText(null);
                     alert.setContentText("Đã mở khóa tài khoản thành công!");
@@ -248,7 +255,7 @@ public class ClientListener implements Runnable {
             case "UNBAN_USER_FAILED":
                 String unbanErr = parts.length > 1 ? parts[1] : "Lỗi không xác định";
                 Platform.runLater(() -> {
-                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR);
+                    Alert alert = new Alert( Alert.AlertType.ERROR);
                     alert.setTitle("Thất bại");
                     alert.setContentText("Không thể mở khóa tài khoản: " + unbanErr);
                     alert.showAndWait();
@@ -266,7 +273,7 @@ public class ClientListener implements Runnable {
             case "TIME_EXTENDED":
                 try {
                     long extAuctionId = Long.parseLong(parts[1]);
-                    java.time.LocalDateTime newEndTime = java.time.LocalDateTime.parse(parts[2]);
+                    LocalDateTime newEndTime = LocalDateTime.parse(parts[2]);
                     int currentExt = Integer.parseInt(parts[3]);
                     int maxExt = Integer.parseInt(parts[4]);
                     Platform.runLater(() -> {
@@ -275,7 +282,7 @@ public class ClientListener implements Runnable {
                         }
                     });
                 } catch (Exception e) {
-                    System.err.println("Lỗi đọc dữ liệu gia hạn: " + e.getMessage());
+                    logger.log(Level.SEVERE, "Lỗi khi xử lý dữ liệu gia hạn phiên đấu giá", e);
                 }
                 break;
 
@@ -285,7 +292,9 @@ public class ClientListener implements Runnable {
                     Platform.runLater(() -> {
                         if (listener != null) listener.onForceLogout(bannedUserId);
                     });
-                } catch (Exception e) {}
+                } catch (Exception e) {
+                    logger.log(Level.WARNING, "Lỗi xử lý lệnh FORCE_LOGOUT", e);
+                }
                 break;
 
             case "ROOM_CLOSED":
@@ -298,14 +307,21 @@ public class ClientListener implements Runnable {
                 break;
 
             case "EDIT_SUCCESS":
-                System.out.println("[ClientListener] Server báo sửa thành công! Đang đóng cửa sổ...");
-
-                // Gọi hàm của ItemController để tự đóng màn hình sửa
                 ItemController.closeWindow();
                 break;
 
+            case "AUCTION_STATUS_CHANGED":
+                long aucId = Long.parseLong(parts[1]);
+                String newStatus = parts[2]; // "CANCELED"
+                Platform.runLater(() -> {
+                    if (MainDashboardController.instance != null) {
+                        MainDashboardController.instance.updateAuctionStatus(aucId, newStatus);
+                    }
+                });
+                break;
+
             default:
-                System.out.println("[ClientListener] Thông điệp chưa phân loại: " + msg);
+                logger.info("[ClientListener] Thông điệp chưa phân loại: " + msg);
                 break;
         }
     }

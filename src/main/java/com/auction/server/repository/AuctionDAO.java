@@ -6,9 +6,12 @@ import com.google.gson.Gson;
 import java.util.ArrayList;
 import java.util.List;
 import java.sql.*;
+import java.util.logging.Logger;
+
 import com.auction.server.database.DBConnection;
 
 public class AuctionDAO {
+    private static final Logger logger = Logger.getLogger(AuctionDAO.class.getName());
     private static class Holder {
         private static final AuctionDAO INSTANCE = new AuctionDAO();
     }
@@ -45,7 +48,7 @@ public class AuctionDAO {
                     auction.setAuctionId(rs.getLong(1));
                 }
             }
-            System.out.println("[MySQL] Đã tạo phiên ID:" + auction.getAuctionId());
+            logger.info("[MySQL] Đã tạo phiên ID:" + auction.getAuctionId());
         }catch (SQLException e){
             throw new Exception("Lỗi CSDL khi tạo đấu giá: " + e.getMessage());
         }
@@ -63,7 +66,7 @@ public class AuctionDAO {
             if (query==0){
                 throw new Exception ("Phiên đấu giá không tồn tại!");
             }
-            System.out.println("[MySQL] Đã cập nhật phiên ID: " + auction.getAuctionId());
+            logger.info("[MySQL] Đã cập nhật phiên ID: " + auction.getAuctionId());
         }
         catch (SQLException e) {
             throw new Exception("Lỗi cập nhật đấu giá: " + e.getMessage());
@@ -220,7 +223,7 @@ public class AuctionDAO {
             ps.setString(1, status);
             ps.setLong(2, auctionId);
             ps.executeUpdate();
-            System.out.println("[MySQL] Đã cập nhật trạng thái phiên " + auctionId + " thành: " + status);
+            logger.info("[MySQL] Đã cập nhật trạng thái phiên " + auctionId + " thành: " + status);
         } catch (SQLException e) {
             throw new Exception("Lỗi cập nhật trạng thái DB: " + e.getMessage());
         }
@@ -290,7 +293,7 @@ public class AuctionDAO {
                 psAuction.executeUpdate();
 
                 conn.commit();
-                System.out.println("[MySQL] Đã xóa vĩnh viễn phiên ID: " + auctionId + " và các lịch sử giá liên quan.");
+                logger.info("[MySQL] Đã xóa vĩnh viễn phiên ID: " + auctionId + " và các lịch sử giá liên quan.");
             } catch (SQLException ex) {
                 conn.rollback();
                 throw ex;

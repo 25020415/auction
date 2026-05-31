@@ -9,13 +9,38 @@ import com.auction.server.repository.BidDAO;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.*;
+import java.util.logging.Logger;
 
 public class AuctionService {
     private final AuctionDAO auctionDAO = AuctionDAO.getInstance();
     private final BidDAO bidDAO = BidDAO.getInstance();
     private final AuctionManager auctionManager = AuctionManager.getInstance();
+    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+    private static final Logger logger = Logger.getLogger(AuctionService.class.getName());
+
+    private AuctionService() {
+        startAuctionWatcher();
+    }
+
+    private void startAuctionWatcher() {
+        // Mỗi 1 phút quét một lần
+        scheduler.scheduleAtFixedRate(() -> {
+            try {
+                // Lấy các phiên đã FINISHED
+                List<Auction> finishedAuctions = auctionDAO.getAuctionsByStatus(AuctionStatus.FINISHED);
+                for (Auction a : finishedAuctions) {
+                    // Logic: Nếu quá 30 phút kể từ lúc kết thúc
+                    if (LocalDateTime.now().isAfter(a.getEndTime().plusMinutes(30))) {
+                        auctionDAO.updateAuctionStatusOnly(a.getAuctionId(), "CANCELED");
+                        ClientManager.getInstance().broadcast("AUCTION_STATUS_CHANGED|" + a.getAuctionId() + "|CANCELED");
+                    }
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }, 0, 1, TimeUnit.MINUTES);
+    }
 
     private static class AutoBidConfig {
         User user;
@@ -42,8 +67,6 @@ public class AuctionService {
         private static final AuctionService INSTANCE = new AuctionService();
     }
 
-    private AuctionService() {}
-
     public static AuctionService getInstance() {
         return Holder.INSTANCE;
     }
@@ -51,7 +74,7 @@ public class AuctionService {
     public void clearAutoBidsForAuction(long auctionId) {
         if (autoBidsMap.containsKey(auctionId)) {
             autoBidsMap.remove(auctionId);
-            System.out.println("[Auto-Bid] Đã dọn dẹp sạch bot cho phiên ID: " + auctionId);
+            logger.info("[Auto-Bid] Đã dọn dẹp sạch bot cho phiên ID: " + auctionId);
         }
     }
 
@@ -75,7 +98,7 @@ public class AuctionService {
             autoBidsMap.get(auctionId).removeIf(config -> config.user.getId() == user.getId());
             autoBidsMap.get(auctionId).add(new AutoBidConfig(user, maxBid, increment));
 
-            System.out.println("[Auto-Bid] Đã bật cho " + user.getUsername() + " tại phiên " + auctionId);
+            logger.info("[Auto-Bid] Đã bật cho " + user.getUsername() + " tại phiên " + auctionId);
             triggerAutoBids(auctionId);
         }
     }
@@ -85,7 +108,7 @@ public class AuctionService {
             List<AutoBidConfig> configs = autoBidsMap.get(auctionId);
             if (configs != null) {
                 configs.removeIf(config -> config.user.getId() == userId);
-                System.out.println("[Auto-Bid] Đã TẮT tính năng cho user ID " + userId + " tại phiên " + auctionId);
+                logger.info("[Auto-Bid] Đã TẮT tính năng cho user ID " + userId + " tại phiên " + auctionId);
             }
         }
     }
@@ -101,7 +124,7 @@ public class AuctionService {
             if (currentExtensions < MAX_EXTENSIONS) {
                 auction.setEndTime(auction.getEndTime().plusSeconds(Y_SECONDS));
                 extensionCounts.put(auction.getAuctionId(), currentExtensions + 1);
-                System.out.println("[ANTI-SNIPING] Phiên " + auction.getAuctionId() + " được cộng thêm " + Y_SECONDS + " giây! (" + (currentExtensions + 1) + "/" + MAX_EXTENSIONS + ")");
+                logger.info("[ANTI-SNIPING] Phiên " + auction.getAuctionId() + " được cộng thêm " + Y_SECONDS + " giây! (" + (currentExtensions + 1) + "/" + MAX_EXTENSIONS + ")");
                 ClientManager.getInstance().broadcast("TIME_EXTENDED|" + auction.getAuctionId() + "|" + auction.getEndTime().toString() + "|" + (currentExtensions + 1) + "|" + MAX_EXTENSIONS);
             }
         }
@@ -273,7 +296,7 @@ public class AuctionService {
             Auction auction = auctionDAO.getAuctionById(auctionId);
             if (auction == null) throw new Exception("Phiên đấu giá không tồn tại.");
             if (user.getRole() == Role.ADMIN) {
-                System.out.println("[SERVICE] Admin xóa tối cao cho phiên: " + auctionId);
+                logger.info("[AUCTION SERVICE] Admin xóa tối cao cho phiên: " + auctionId);
             } else if (user.getRole() == Role.SELLER && user.getId() == auction.getSellerId()) {
                 if (auction.getStatus() != AuctionStatus.OPEN && auction.getStatus() != AuctionStatus.CANCELED) {
                     throw new Exception("Bạn chỉ được phép xóa phiên đấu giá khi nó đang chờ mở (OPEN) hoặc đã bị hủy (CANCELED)!");
@@ -285,7 +308,7 @@ public class AuctionService {
             clearAutoBidsForAuction(auctionId);
             auctionManager.deleteAuction(auctionId);
             auctionDAO.deleteAuction(auctionId);
-            System.out.println("[SERVICE] Đã hoàn tất xóa phiên ID: " + auctionId);
+            logger.info("[AUCTION SERVICE] Đã hoàn tất xóa phiên ID: " + auctionId);
         }
     }
 
@@ -311,7 +334,7 @@ public class AuctionService {
             auction.setStartTime(newStartTime);
             auction.setEndTime(newEndTime);
             auctionDAO.updateFullAuctionDetails(auction);
-            System.out.println("[SERVICE] Người dùng " + user.getUsername() + " đã cập nhật thành công phiên ID: " + auctionId);
+            logger.info("[AUCTION SERVICE] Người dùng " + user.getUsername() + " đã cập nhật thành công phiên ID: " + auctionId);
         }
     }
     // Hàm chuẩn hóa việc đóng phiên và văng thông báo Pop-up

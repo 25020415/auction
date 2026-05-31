@@ -1,5 +1,6 @@
 package com.auction.server.network;
 
+import com.auction.client.network.ClientListener;
 import com.auction.common.models.Auction;
 import com.auction.common.models.AuctionStatus;
 import com.auction.common.models.Item;
@@ -12,6 +13,7 @@ import java.io.*;
 import java.net.Socket;
 import java.net.SocketException;
 import java.util.List;
+import java.util.logging.Logger;
 
 public class ClientHandler implements Runnable {
     // 🌟 SỔ GHI DANH: Quản lý các ID đang online
@@ -25,6 +27,7 @@ public class ClientHandler implements Runnable {
     private UserManager userManager = UserManager.getInstance();
     private AuthService authService;
     private AuctionService auctionService = AuctionService.getInstance();
+    private static final Logger logger = Logger.getLogger(ClientHandler.class.getName());
 
     public ClientHandler(Socket socket) {
         this.socket = socket;
@@ -76,11 +79,9 @@ public class ClientHandler implements Runnable {
                             out.writeObject("LOGIN_SUCCESS");
                             out.writeObject(user);
                             out.flush();
-                            System.out.println("Đăng nhập thành công: " + username);
                         } catch (Exception e) {
                             out.writeObject("LOGIN_FAILED|" + e.getMessage());
                             out.flush();
-                            System.err.println("Lỗi đăng nhập: " + e.getMessage());
                         }
                         break;
 
@@ -88,7 +89,6 @@ public class ClientHandler implements Runnable {
                         // 🌟 XÓA DANH ONLINE TRƯỚC KHI HỦY SESSION
                         if (this.currentUserId != null) {
                             activeUsers.remove(this.currentUserId);
-                            System.out.println("[Server] Người dùng ID " + this.currentUserId + " đã đăng xuất.");
                             this.currentUserId = null;
                         }
                         authService.logout();
@@ -106,7 +106,7 @@ public class ClientHandler implements Runnable {
                         }
                         long auctionId = (long) in.readObject();
                         double bidAmount = (double) in.readObject();
-                        System.out.println("[Server] Có lệnh đặt giá: " + bidAmount + " cho phiên " + auctionId);
+                        logger.info("[Server] Có lệnh đặt giá: " + bidAmount + " cho phiên " + auctionId);
                         handleBid(auctionId, bidAmount);
                         break;
 
@@ -174,8 +174,7 @@ public class ClientHandler implements Runnable {
                     case "SEND_ITEM":
                         try {
                             Item receivedItem = (Item) in.readObject();
-                            System.out.println("\n[SERVER] Đã nhận được 1 sản phẩm thử nghiệm từ Client!");
-                            receivedItem.printInfo();
+                            logger.info("[SERVER] Đã nhận được 1 sản phẩm thử nghiệm từ Client!");
                             out.writeObject("SEND_ITEM_SUCCESS");
                         } catch (Exception e) {
                             out.writeObject("SEND_ITEM_FAILED|" + e.getMessage());
@@ -323,14 +322,14 @@ public class ClientHandler implements Runnable {
                 out.flush();
             }
         } catch (EOFException e) {
-            System.out.println("[Server] Client đã ngắt kết nối bình thường.");
+            logger.severe("[Server] Client đã ngắt kết nối bình thường.");
         } catch(Exception e) {
-            System.err.println("Lỗi xử lý Client: " + e.getMessage());
+            logger.severe("Lỗi xử lý Client: " + e.getMessage());
         } finally {
             // 🌟 GIẢI PHÓNG KHI ĐÓNG APP ĐỘT NGỘT HOẶC MẤT MẠNG
             if (this.currentUserId != null) {
                 activeUsers.remove(this.currentUserId);
-                System.out.println("[Server] Giải phóng ngầm tài khoản ID " + this.currentUserId + " do đóng Launcher.");
+                logger.info("[Server] Giải phóng ngầm tài khoản ID " + this.currentUserId + " do đóng Launcher.");
             }
             ClientManager.getInstance().removeClient(this);
             closeResources();
@@ -344,8 +343,7 @@ public class ClientHandler implements Runnable {
             out.writeObject(amount);
             out.flush();
             String broadcastMsg = "UPDATE_PRICE|" + auctionId + "|" + amount + "|" + authService.getCurrentUser().getUsername();
-            com.auction.server.network.ClientManager.getInstance().broadcast(broadcastMsg);
-            System.out.println("Đang broadcast giá mới cho tất cả client");
+            ClientManager.getInstance().broadcast(broadcastMsg);
         } catch (Exception e) {
             out.writeObject("BID_FAILED|" + e.getMessage());
         }

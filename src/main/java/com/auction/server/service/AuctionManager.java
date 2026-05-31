@@ -24,7 +24,7 @@ public class AuctionManager {
     }
 
     public void initialize() {
-        System.out.println("[AuctionManager] Đang khởi tạo và nạp các phiên đấu giá...");
+        logger.info("[AuctionManager] Đang khởi tạo và nạp các phiên đấu giá...");
         loadPendingAuctions();
     }
 
@@ -35,7 +35,7 @@ public class AuctionManager {
         }
         auction.startAuction();
         auctionDAO.updateAuction(auction);
-        System.out.println("[AuctionManager] Đã bắt đầu phiên: " + auctionId);
+        logger.info("[AuctionManager] Đã bắt đầu phiên: " + auctionId);
         ClientManager.getInstance().broadcast("REFRESH_AUCTIONS");
     }
 
@@ -49,7 +49,7 @@ public class AuctionManager {
                         a.setStatus(AuctionStatus.RUNNING);
                         auctionDAO.updateAuctionStatusOnly(a.getAuctionId(), "RUNNING");
                         ClientManager.getInstance().broadcast("REFRESH_AUCTIONS");
-                        System.out.println("[Auto-Worker] Phiên " + a.getAuctionId() + " đã tự động MỞ CỬA.");
+                        logger.info("[Auto-Worker] Phiên " + a.getAuctionId() + " đã tự động MỞ CỬA.");
                     }
                 }
                 else if ( a.getStatus() == AuctionStatus.RUNNING) {
@@ -72,7 +72,7 @@ public class AuctionManager {
                                     }
                                 }
                             } catch (Exception ex) {
-                                System.err.println("Lỗi kiểm tra người thắng: " + ex.getMessage());
+                                logger.severe("Lỗi kiểm tra người thắng: " + ex.getMessage());
                             }
                         } else {
                             a.setStatus(AuctionStatus.CANCELED); // Không ai đặt giá -> Hủy
@@ -102,7 +102,7 @@ public class AuctionManager {
                                     if (checkAuc != null && checkAuc.getStatus() == AuctionStatus.FINISHED) {
                                         auctionDAO.updateAuctionStatus(finalAucId, AuctionStatus.CANCELED);
                                         ClientManager.getInstance().broadcast("REFRESH_AUCTIONS");
-                                        System.out.println("[Auto-Worker] Đã tự động hủy phiên " + finalAucId + " do quá 30 phút không thanh toán!");
+                                        logger.info("[AuctionManager] Đã tự động hủy phiên " + finalAucId + " do quá 30 phút không thanh toán!");
                                     }
                                 } catch (Exception e) {}
                             }, 30, java.util.concurrent.TimeUnit.MINUTES);
@@ -112,7 +112,7 @@ public class AuctionManager {
                 }
             }
         } catch (Exception e) {
-            System.err.println("[AuctionManager] Lỗi nạp phiên đấu giá: " + e.getMessage());
+            logger.severe("[AuctionManager] Lỗi nạp phiên đấu giá: " + e.getMessage());
         }
     }
 
@@ -126,7 +126,7 @@ public class AuctionManager {
         // Dọn dẹp bot
         AuctionService.getInstance().clearAutoBidsForAuction(auctionId);
 
-        System.out.println("[AuctionManager] Đã xóa phiên đấu giá ID: " + auctionId);
+        logger.info("[AuctionManager] Đã xóa phiên đấu giá ID: " + auctionId);
         ClientManager.getInstance().broadcast("REFRESH_AUCTIONS");
     }
 }

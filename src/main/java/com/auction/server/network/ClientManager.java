@@ -1,8 +1,10 @@
 package com.auction.server.network;
 
 import java.util.*;
+import java.util.logging.Logger;
 
 public class ClientManager {
+    private static final Logger logger = Logger.getLogger(ClientManager.class.getName());
     private final Set<ClientHandler> clients = Collections.synchronizedSet(new HashSet<>());
 
     private static class Holder {
@@ -27,7 +29,7 @@ public class ClientManager {
                 try {
                     client.sendMessage(message);
                 } catch (Exception e) {
-                    // Nếu client này bị lỗi, ta có thể tạm bỏ qua hoặc remove sau
+                    logger.severe("Lỗi khi gửi tin nhắn đến client: " + e.getMessage());
                 }
             }
         }

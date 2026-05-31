@@ -12,8 +12,6 @@ public class ServerMain {
     private static final int PORT = ConfigLoader.getPort();
 
     public static void main(String[] args) {
-
-        // 🌟 TRÁI TIM CỦA SERVER: Vòng lặp ngầm tự động quét và chốt đơn mỗi 1 giây
         ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);
         scheduler.scheduleAtFixedRate(() -> {
             try {
@@ -34,7 +32,6 @@ public class ServerMain {
         } catch (Exception e) {
             e.printStackTrace();
         } finally {
-            // Tắt bộ đếm thời gian nếu Server bị đóng
             scheduler.shutdown();
         }
     }

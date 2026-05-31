@@ -7,9 +7,10 @@ import com.auction.common.models.UserStatus;
 import com.auction.server.repository.UserDAO;
 
 import java.util.List;
+import java.util.logging.Logger;
 
 public class UserManager {
-    // Singleton
+    private static final Logger logger = Logger.getLogger(UserManager.class.getName());
     private final UserDAO userDAO;
 
     private static class Holder {
@@ -32,7 +33,7 @@ public class UserManager {
             throw new Exception (" Thông tin không được để trống!");
         }
         userDAO.register(user);
-        System.out.println("[UserManager] Đã đăng ký thành công người dùng: " + user.getUsername());
+        logger.info("[UserManager] Đã đăng ký thành công người dùng: " + user.getUsername());
     }
 
     public User login (String name, String pass) throws Exception{
@@ -40,7 +41,7 @@ public class UserManager {
             throw new Exception (" Thông tin không được để trống!");
         }
         User user=userDAO.login(name,pass);
-        System.out.println("[UserManager] Người dùng " + name + " đã đăng nhập thành công.");
+        logger.info("[UserManager] Người dùng " + name + " đã đăng nhập thành công.");
         return user;
     }
 
@@ -57,7 +58,7 @@ public class UserManager {
         // GỌI AUCTION SERVICE ĐỂ QUÉT VÀ DỌN DẸP DÂY CHUYỀN
         AuctionService.getInstance().processUserBan(userId);
 
-        System.out.println("[UserManager] Đã khóa thành công tài khoản có ID: " + userId);
+        logger.info("[UserManager] Đã khóa thành công tài khoản có ID: " + userId);
     }
 
     public void unbanUser(User requester, long userId) throws Exception {
@@ -66,7 +67,7 @@ public class UserManager {
         }
         // Gọi thẳng xuống DAO để update trạng thái thành ACTIVE
         userDAO.updateUserStatus(userId, UserStatus.ACTIVE);
-        System.out.println("[UserManager] Đã mở khóa thành công tài khoản có ID: " + userId);
+        logger.info("[UserManager] Đã mở khóa thành công tài khoản có ID: " + userId);
     }
 
     public List<User> getAllUsers(User requester) throws Exception {

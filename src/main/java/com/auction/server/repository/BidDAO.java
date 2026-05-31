@@ -6,8 +6,13 @@ import java.sql.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Logger;
+
 import com.auction.server.database.DBConnection;
+import com.auction.server.network.ClientHandler;
+
 public class BidDAO{
+    private static final Logger logger = Logger.getLogger(BidDAO.class.getName());
     private static class Holder {
         private static final BidDAO INSTANCE = new BidDAO();
     }
@@ -30,7 +35,7 @@ public class BidDAO{
             ps.setTimestamp(4, Timestamp.valueOf(bid.getTimeStamp()));
 
             int query=ps.executeUpdate();
-            System.out.println("[MySQL] Đã lưu lượt đặt giá cho phiên: " + auctionId);
+            logger.info("[MySQL] Đã lưu lượt đặt giá cho phiên: " + auctionId);
         } catch (SQLException e) {
             throw new Exception("Lỗi khi lưu lượt đặt giá: " + e.getMessage());
         }

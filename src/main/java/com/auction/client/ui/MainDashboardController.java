@@ -44,10 +44,24 @@ public class MainDashboardController implements com.auction.client.network.Aucti
 
     private User currentUser;
     public boolean isBannedPending = false;
+    private Stage myStage;
 
     // Hàm đánh dấu người dùng đã tham gia vào 1 phiên đấu giá
     public void markAsParticipated(long auctionId) {
         participatedAuctions.add(auctionId);
+    }
+
+    public void setMyStage(Stage stage) {
+        this.myStage = stage;
+    }
+
+    // Luôn kiểm tra null trước khi sử dụng
+    public void closeWindow() {
+        Platform.runLater(() -> {
+            if (myStage != null) {
+                myStage.close();
+            }
+        });
     }
 
     @FXML
@@ -309,7 +323,6 @@ public class MainDashboardController implements com.auction.client.network.Aucti
 
     @FXML
     public void handleRefresh() {
-        System.out.println("Đang tải lại danh sách sản phẩm...");
         new Thread(() -> {
             try {
                 if (currentUser.getRole() == Role.SELLER) {
@@ -407,8 +420,8 @@ public class MainDashboardController implements com.auction.client.network.Aucti
     @Override
     public void onBidResponse(boolean success, String message) {
         javafx.application.Platform.runLater(() -> {
-            javafx.scene.control.Alert alert = new javafx.scene.control.Alert(
-                    success ? javafx.scene.control.Alert.AlertType.INFORMATION : javafx.scene.control.Alert.AlertType.ERROR
+            Alert alert = new Alert(
+                    success ? Alert.AlertType.INFORMATION : Alert.AlertType.ERROR
             );
             alert.setTitle(success ? "Thành công" : "Lỗi đặt giá");
             alert.setHeaderText(null);
@@ -438,7 +451,7 @@ public class MainDashboardController implements com.auction.client.network.Aucti
             stage.showAndWait();
         } catch (Exception e) {
             e.printStackTrace();
-            showAlert(Alert.AlertType.ERROR, "Lỗi", "Không thể mở form sửa sản phẩm!");
+            Notify.show(Alert.AlertType.ERROR, "Lỗi", null, "Không thể mở form sửa sản phẩm: " + e.getMessage(), myStage);
         }
     }
 
@@ -456,9 +469,9 @@ public class MainDashboardController implements com.auction.client.network.Aucti
             if (response == ButtonType.OK) {
                 try {
                     SocketClient.getInstance().deleteAuction(selectedAuction.getAuctionId());
-                    showAlert(Alert.AlertType.INFORMATION, "Thành công", "Xóa phiên đấu giá thành công!");
+                    Notify.show(Alert.AlertType.INFORMATION, "Thành công",null, "Xóa phiên đấu giá thành công!", myStage);
                 } catch (Exception e) {
-                    showAlert(Alert.AlertType.ERROR, "Lỗi kết nối", "Không thể gửi lệnh xóa: " + e.getMessage());
+                    Notify.show(Alert.AlertType.ERROR, "Lỗi kết nối",null, "Không thể gửi lệnh xóa: " + e.getMessage(),myStage);
                 }
             }
         });
@@ -469,7 +482,7 @@ public class MainDashboardController implements com.auction.client.network.Aucti
         Auction selectedAuction = tableItems.getSelectionModel().getSelectedItem();
 
         if (selectedAuction == null) {
-            showAlert(Alert.AlertType.WARNING, "Thông báo", "Vui lòng chọn một phiên đấu giá để xử lý tài khoản liên quan!");
+            Notify.show(Alert.AlertType.WARNING, "Thông báo", null,"Vui lòng chọn một phiên đấu giá để xử lý tài khoản liên quan!", myStage);
             return;
         }
 
@@ -488,7 +501,7 @@ public class MainDashboardController implements com.auction.client.network.Aucti
                     SocketClient.getInstance().sendBanUserRequest(sellerId);
 
                 } catch (Exception e) {
-                    showAlert(Alert.AlertType.ERROR, "Lỗi kết nối", "Không thể gửi lệnh ban: " + e.getMessage());
+                    Notify.show(Alert.AlertType.ERROR, "Lỗi kết nối",null, "Không thể gửi lệnh ban: " + e.getMessage(), myStage);
                 }
             }
         });
@@ -503,7 +516,6 @@ public class MainDashboardController implements com.auction.client.network.Aucti
 
     @Override
     public void onRefreshRequested() {
-        System.out.println("[Dashboard] Nhận được tín hiệu làm mới từ Server. Đang tự động tải lại...");
         handleRefresh();
     }
 
@@ -554,11 +566,11 @@ public class MainDashboardController implements com.auction.client.network.Aucti
                     if (type == btnPayNow) {
                         try {
                             SocketClient.getInstance().updateAuctionStatus(auctionId, "PAID");
-                            showAlert(Alert.AlertType.INFORMATION, "Thanh toán thành công", "Bạn đã thanh toán cho sản phẩm " + itemTitle + "!");
+                            Notify.show(Alert.AlertType.INFORMATION, "Thanh toán thành công",null, "Bạn đã thanh toán cho sản phẩm " + itemTitle + "!", myStage);
                             handleRefresh();
                         } catch (Exception e) {}
                     } else {
-                        showAlert(Alert.AlertType.WARNING, "Chú ý thời gian", "Bạn còn 30 phút để thanh toán sản phẩm " + itemTitle + "!");
+                        Notify.show(Alert.AlertType.WARNING, "Chú ý thời gian",null, "Bạn còn 30 phút để thanh toán sản phẩm " + itemTitle + "!",myStage);
                     }
                 });
             }
@@ -573,11 +585,7 @@ public class MainDashboardController implements com.auction.client.network.Aucti
                 }
                 // Ưu tiên 2: Đã đóng phòng nhưng có tham gia đặt giá -> Nổ popup ngoài sảnh chính
                 else if (hasParticipated) {
-                    Alert alert = new Alert(Alert.AlertType.INFORMATION);
-                    alert.setTitle("Kết thúc phiên đấu giá");
-                    alert.setHeaderText("Phiên đấu giá đã kết thúc!");
-                    alert.setContentText("Người dùng '" + winnerName + "' đã thắng sản phẩm " + itemTitle + ".");
-                    alert.show(); // Dùng show() để không chặn luồng chính
+                    Notify.show(Alert.AlertType.INFORMATION, "Kết thúc phiên đấu giá","Phiên đấu giá đã kết thúc!", "Người dùng '" + winnerName + "' đã thắng sản phẩm " + itemTitle + ".", myStage);
                 }
             }
         });
@@ -608,11 +616,11 @@ public class MainDashboardController implements com.auction.client.network.Aucti
             try {
                 if (type == btnPay) {
                     SocketClient.getInstance().updateAuctionStatus(auction.getAuctionId(), "PAID");
-                    showAlert(Alert.AlertType.INFORMATION, "Thanh toán thành công", "Bạn đã thanh toán cho sản phẩm " + itemTitle + "!");
+                    Notify.show(Alert.AlertType.INFORMATION, "Thanh toán thành công", null,"Bạn đã thanh toán cho sản phẩm " + itemTitle + "!",myStage);
                     handleRefresh();
                 } else if (type == btnCancel) {
                     SocketClient.getInstance().updateAuctionStatus(auction.getAuctionId(), "CANCELED");
-                    showAlert(Alert.AlertType.INFORMATION, "Đã hủy", "Đã hủy thanh toán cho sản phẩm " + itemTitle + "!");
+                    Notify.show(Alert.AlertType.INFORMATION, "Đã hủy",null, "Đã hủy thanh toán cho sản phẩm " + itemTitle + "!",myStage);
                     handleRefresh();
                 }
             } catch (Exception e) {}
@@ -676,13 +684,6 @@ public class MainDashboardController implements com.auction.client.network.Aucti
         }
     }
 
-    public void showAlert(Alert.AlertType alertType, String title, String message) {
-        Alert alert = new Alert(alertType);
-        alert.setTitle(title);
-        alert.setHeaderText(null);
-        alert.setContentText(message);
-        alert.showAndWait();
-    }
 
     public void updateLocalAuctionStatus(long auctionId, AuctionStatus newStatus) {
         javafx.application.Platform.runLater(() -> {
@@ -730,7 +731,7 @@ public class MainDashboardController implements com.auction.client.network.Aucti
     }
 
     public void executeForceLogout() {
-        showAlert(Alert.AlertType.ERROR, "Tài khoản bị khóa", "Tài khoản của bạn vừa bị Admin khóa. Bạn sẽ bị đăng xuất ngay lập tức!");
+        Notify.show(Alert.AlertType.ERROR, "Tài khoản bị khóa",null, "Tài khoản của bạn vừa bị Admin khóa. Bạn sẽ bị đăng xuất ngay lập tức!",myStage);
         handleLogout();
     }
 
@@ -770,4 +771,16 @@ public class MainDashboardController implements com.auction.client.network.Aucti
             btnDeleteAuction.setTooltip(new Tooltip("Phiên đấu giá đang chạy hoặc đã kết thúc, không thể xóa!"));
         }
     }
+
+    public void updateAuctionStatus(long auctionId, String newStatus) {
+        // Duyệt qua danh sách các phiên đấu giá trong TableView
+        for (Auction a : tableItems.getItems()) {
+            if (a.getAuctionId() == auctionId) {
+                a.setStatus(AuctionStatus.valueOf(newStatus)); // Chuyển sang trạng thái CANCELED
+                tableItems.refresh(); // Làm mới hiển thị trên bảng
+                break;
+            }
+        }
+    }
+
 }

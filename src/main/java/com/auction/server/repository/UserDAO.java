@@ -8,10 +8,13 @@ import java.io.*;
 import com.auction.server.database.DBConnection;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Logger;
 
 import com.auction.common.models.UserFactory;
+import com.auction.server.network.ClientHandler;
 
 public class UserDAO{
+    private static final Logger logger = Logger.getLogger(UserDAO.class.getName());
     private static class Holder {
         private static final UserDAO INSTANCE = new UserDAO();
     }
@@ -56,7 +59,7 @@ public class UserDAO{
                     user.setId(rs.getLong(1));
                 }
             }
-            System.out.println("[UserDAO] Đăng ký thành công: " + user.getUsername());
+           logger.info("[UserDAO] Đăng ký thành công: " + user.getUsername());
         }
         catch(SQLException e){
             throw new Exception ("Lỗi kết nối!");

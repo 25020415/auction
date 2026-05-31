@@ -136,32 +136,6 @@ public class LoginController implements AuctionEventListener {
     /**
      * Hàm mở Trang chủ và ném thông tin User sang
      */
-    private void openMainDashboard(User loggedInUser) {
-        try {
-            FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/auction/main_dashboard.fxml"));
-            Parent root = loader.load();
-
-            MainDashboardController dashboardController = loader.getController();
-            dashboardController.setupUserData(loggedInUser);
-
-            Stage stage = new Stage();
-            stage.setTitle("Trang chủ - Hệ thống Đấu giá");
-            stage.setScene(new Scene(root));
-            stage.show();
-
-            btnAction.getScene().getWindow().hide();
-        } catch (Exception ex) {
-            ex.printStackTrace();
-        }
-    }
-
-    public void showAlert(String message) {
-        Alert alert = new Alert(AlertType.INFORMATION);
-        alert.setTitle("Thông báo");
-        alert.setHeaderText(null);
-        alert.setContentText(message);
-        alert.showAndWait();
-    }
 
     // ==========================================================
     // TẦNG TIẾP NHẬN PHẢN HỒI BẤT ĐỒNG BỘ TỪ LUỒNG MẠNG
@@ -206,7 +180,7 @@ public class LoginController implements AuctionEventListener {
     public void onRegisterResponse(boolean success, String message) {
         Platform.runLater(() -> {
             if (success) {
-                showAlert("Chúc mừng bạn đã đăng kí thành công! Hãy đăng nhập để tiếp tục!");
+                Notify.show(AlertType.INFORMATION, "Đăng ký thành công", null, "Tài khoản của bạn đã được tạo thành công! Vui lòng đăng nhập để tiếp tục.", (Stage) btnAction.getScene().getWindow());
                 switchToLogin(); // Quay lại giao diện đăng nhập một cách an toàn
             } else {
                 lblStatus.setStyle("-fx-text-fill: red");
