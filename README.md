@@ -79,5 +79,7 @@ Chống nhảy giá (Anti-sniping): Thuật toán tự động cộng thêm 30 g
 Quản trị hệ thống: Admin có quyền cưỡng chế khóa tài khoản người dùng vi phạm, hệ thống sẽ tự động vô hiệu hóa các phiên đấu giá và thiết lập Auto-bid liên quan đến tài khoản đó.
 
 6. Liên kết báo cáo và Demo
+
 Link Báo cáo PDF: https://drive.google.com/file/d/12VOBSoqq3RX62QH5GmxaTsAPkYOy18PK/view?usp=drive_link
+
 Link Video Demo: https://drive.google.com/file/d/19LePm5OwakSZZ6XzG9k5kCEkuLsjlXC_/view?usp=drive_link
