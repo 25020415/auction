@@ -44,15 +44,18 @@ Bước 1: Biên dịch dự án
 
 Bash
 mvn clean compile
+
 Bước 2: Khởi động Server
 
 Bash
 mvn exec:java -Dexec.mainClass="com.auction.server.network.ServerMain"
+
 Bước 3: Khởi động Client
 Mở một cửa sổ Terminal mới (giữ nguyên cửa sổ Server đang chạy) và thực thi lệnh sau để mở giao diện người dùng:
 
 Bash
 mvn exec:java -Dexec.mainClass="com.auction.client.Launcher"
+
 (Lưu ý: Lớp Launcher được cấu hình để tránh các lỗi module-path của JavaFX trên các hệ điều hành macOS và Linux. Để mô phỏng nhiều người dùng tham gia đấu giá cùng lúc, chỉ cần mở thêm nhiều cửa sổ Terminal mới và chạy lại lệnh ở Bước 3).
 
 5. Danh sách chức năng đã hoàn thành
